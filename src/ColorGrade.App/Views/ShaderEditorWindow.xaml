@@ -1,0 +1,116 @@
+<Window x:Class="ColorGrade.App.Views.ShaderEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HLSL 著色器編輯器"
+        Width="780"
+        Height="640"
+        MinWidth="560"
+        MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+
+    <Grid>
+        <Rectangle Fill="{StaticResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{StaticResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+
+        <Grid Margin="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Action Bar -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource GlassPanelBrush}"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12,9"
+                    Margin="0,0,0,10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource GlassButtonStyle}"
+                                Click="OnOpenExternalClick"
+                                Margin="0,0,8,0"
+                                Padding="11,5">
+                            <TextBlock Text="外部編輯器" FontSize="12" />
+                        </Button>
+                        <Button x:Name="SaveButton"
+                                Style="{StaticResource GradientButtonStyle}"
+                                Click="OnSaveClick"
+                                Padding="13,5">
+                            <TextBlock Text="儲存並熱重載 (Ctrl+S)" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="HeaderTitleText" FontSize="14.5" FontWeight="SemiBold" />
+                        <TextBlock x:Name="HeaderPathText"
+                                   FontSize="11"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Quick HLSL API Cheat Sheet -->
+            <Border Grid.Row="1"
+                    Background="#1838BDF8"
+                    BorderBrush="#3538BDF8"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,8">
+                <TextBlock FontFamily="{StaticResource MonoFontFamily}"
+                           FontSize="11"
+                           Foreground="#BAE6FD"
+                           TextWrapping="Wrap"
+                           Text="API:  SampleInput(uv)  ·  SampleOriginal(uv)  ·  ImageSize  ·  TexelSize  ·  InputIsOriginal  ·  SrgbToLinear(c)  ·  LinearToSrgb(c)  ·  Luminance(c)" />
+            </Border>
+
+            <!-- Code Editor -->
+            <Border Grid.Row="2"
+                    Background="#E60D111A"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="2">
+                <TextBox x:Name="CodeTextBox"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Foreground="#E2E8F0"
+                         CaretBrush="{StaticResource AccentCyanBrush}"
+                         SelectionBrush="#5538BDF8"
+                         FontFamily="{StaticResource MonoFontFamily}"
+                         FontSize="13"
+                         AcceptsReturn="True"
+                         AcceptsTab="True"
+                         HorizontalScrollBarVisibility="Auto"
+                         VerticalScrollBarVisibility="Auto"
+                         Padding="12,10"
+                         TextWrapping="NoWrap" />
+            </Border>
+
+            <!-- Diagnostic Bar -->
+            <Border x:Name="DiagnosticBorder"
+                    Grid.Row="3"
+                    Background="#CC151B2C"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12,8"
+                    Margin="0,10,0,0">
+                <TextBlock x:Name="DiagnosticText"
+                           FontFamily="{StaticResource MonoFontFamily}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Foreground="{StaticResource AccentEmeraldBrush}"
+                           Text="就緒 — 修改後按 Ctrl+S 即可儲存並即時編譯熱重載。" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

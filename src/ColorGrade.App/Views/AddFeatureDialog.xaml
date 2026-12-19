@@ -1,0 +1,207 @@
+<Window x:Class="ColorGrade.App.Views.AddFeatureDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="新增 Feature"
+        Width="560"
+        Height="560"
+        MinWidth="460"
+        MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFontFamily}"
+        ShowInTaskbar="False">
+
+    <Grid>
+        <Rectangle Fill="{StaticResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{StaticResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Padding="11,5"
+                        Click="OnOpenCustomFolderClick"
+                        ToolTip="開啟 Features/Custom 資料夾">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconOpen}"
+                              Fill="{StaticResource TextSecondaryBrush}"
+                              Width="13" Height="13" Stretch="Uniform"
+                              Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="開啟資料夾" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <StackPanel>
+                    <TextBlock Text="新增 Feature 至管線" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="選擇內建或自定義 HLSL 著色器，或立即建立新的自定義檔案"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="12" Margin="0,3,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Feature Lists -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <StackPanel>
+                    <!-- Built-in Section -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Border Width="3" Height="14" CornerRadius="1.5" Background="{StaticResource AccentCyanBrush}" Margin="0,0,8,0" />
+                        <TextBlock Text="內建 Feature" FontSize="13" FontWeight="SemiBold" Foreground="#BAE6FD" />
+                    </StackPanel>
+
+                    <ItemsControl x:Name="BuiltInList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CardSurfaceBrush}"
+                                        BorderBrush="{StaticResource GlassBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="11"
+                                        Padding="14,11"
+                                        Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Style="{StaticResource GradientButtonStyle}"
+                                                Padding="12,5"
+                                                FontSize="12"
+                                                VerticalAlignment="Center"
+                                                Tag="{Binding}"
+                                                Click="OnSelectFeatureClick"
+                                                Content="加入" />
+                                        <StackPanel Margin="0,0,12,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Metadata.Name}"
+                                                           FontSize="13.5" FontWeight="SemiBold" />
+                                                <Border Background="#2038BDF8" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FileName}" FontSize="10.5"
+                                                               FontFamily="{StaticResource MonoFontFamily}"
+                                                               Foreground="#7DD3FC" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Metadata.Description}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Custom Section -->
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,8">
+                        <Border Width="3" Height="14" CornerRadius="1.5" Background="{StaticResource AccentVioletBrush}" Margin="0,0,8,0" />
+                        <TextBlock Text="自定義 Feature（HLSL · Hot-Reload）" FontSize="13" FontWeight="SemiBold" Foreground="#DDD6FE" />
+                    </StackPanel>
+
+                    <ItemsControl x:Name="CustomList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CardSurfaceBrush}"
+                                        BorderBrush="{StaticResource GlassBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="11"
+                                        Padding="14,11"
+                                        Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Style="{StaticResource GlassButtonStyle}"
+                                                Padding="12,5"
+                                                FontSize="12"
+                                                VerticalAlignment="Center"
+                                                Tag="{Binding}"
+                                                Click="OnSelectFeatureClick"
+                                                Content="加入" />
+                                        <StackPanel Margin="0,0,12,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{StaticResource AccentEmeraldBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasCompileError}" Value="True">
+                                                                    <Setter Property="Fill" Value="{StaticResource AccentDangerBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding Metadata.Name}"
+                                                           FontSize="13.5" FontWeight="SemiBold" />
+                                                <Border Background="#208B5CF6" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FileName}" FontSize="10.5"
+                                                               FontFamily="{StaticResource MonoFontFamily}"
+                                                               Foreground="#C4B5FD" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Metadata.Description}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock x:Name="EmptyCustomHint"
+                               Text="目前尚未有自定義 Feature，可在下方立即建立新 HLSL 範本。"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="12"
+                               Margin="4,2,0,6"
+                               Visibility="Collapsed" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Create New Custom Feature Bar -->
+            <Border Grid.Row="2"
+                    Background="{StaticResource GlassPanelBrush}"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12"
+                    Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                        <TextBlock Text="建立新自定義 Feature (.hlsl)"
+                                   FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,0,0,5" />
+                        <TextBox x:Name="NewFeatureNameBox"
+                                 Style="{StaticResource GlassTextBoxStyle}"
+                                 FontFamily="{StaticResource AppFontFamily}"
+                                 FontSize="12.5"
+                                 Padding="8,5"
+                                 Text="MyShader" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource GradientButtonStyle}"
+                            VerticalAlignment="Bottom"
+                            Click="OnCreateCustomFeatureClick"
+                            Padding="14,7">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconPlus}"
+                                  Fill="White" Width="12" Height="12" Stretch="Uniform"
+                                  Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="建立並編輯" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
