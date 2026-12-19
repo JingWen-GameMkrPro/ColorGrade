@@ -60,9 +60,12 @@ public sealed partial class FeatureRepository : IDisposable
     private readonly object _lock = new();
     private readonly Dictionary<string, FeatureDefinition> _definitionsById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _pathToId = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTime LastWriteUtc, long Length)> _trackedFileStamps = new(StringComparer.OrdinalIgnoreCase);
     private List<CommonLibraryFile> _commonLibraries = new();
     private readonly List<FileSystemWatcher> _watchers = new();
     private readonly ConcurrentDictionary<string, Timer> _debounceTimers = new(StringComparer.OrdinalIgnoreCase);
+    private Timer? _pollTimer;
+    private int _pollRunning;
     private bool _disposed;
 
     public const string TemplateFileName = "_Template.hlsl";
@@ -156,6 +159,7 @@ public sealed partial class FeatureRepository : IDisposable
     {
         lock (_lock)
         {
+            _trackedFileStamps.Clear();
             LoadCommonLibrariesLocked();
             _definitionsById.Clear();
             _pathToId.Clear();
@@ -167,16 +171,49 @@ public sealed partial class FeatureRepository : IDisposable
         RepositoryReloaded?.Invoke(this, EventArgs.Empty);
     }
 
+    public (int FeatureCount, int CommonCount, int ErrorCount) ReloadAll()
+    {
+        int featureCount;
+        int commonCount;
+        int errorCount;
+
+        lock (_lock)
+        {
+            _trackedFileStamps.Clear();
+            LoadCommonLibrariesLocked();
+            _definitionsById.Clear();
+            _pathToId.Clear();
+
+            LoadDirectoryLocked(BuiltInDirectory, FeatureCategory.BuiltIn);
+            LoadDirectoryLocked(CustomDirectory, FeatureCategory.Custom);
+
+            featureCount = _definitionsById.Count;
+            commonCount = _commonLibraries.Count;
+            errorCount = _definitionsById.Values.Count(d => !string.IsNullOrEmpty(d.CompileError)) +
+                         _commonLibraries.Count(c => !string.IsNullOrEmpty(c.CompileError));
+        }
+
+        RepositoryReloaded?.Invoke(this, EventArgs.Empty);
+        return (featureCount, commonCount, errorCount);
+    }
+
     public void StartWatching()
     {
         StopWatching();
         AttachFeatureWatcher(BuiltInDirectory, FeatureCategory.BuiltIn);
         AttachFeatureWatcher(CustomDirectory, FeatureCategory.Custom);
         AttachCommonWatcher(CommonDirectory);
+
+        // Lightweight fallback poll (500ms) guarantees Hot-Reload even when editors use atomic
+        // temp-file renames or OS/sync-folder watchers drop FileSystemWatcher notifications.
+        _pollTimer = new Timer(_ => PollForMissedFileChanges(), null, 500, 500);
     }
 
     public void StopWatching()
     {
+        _pollTimer?.Dispose();
+        _pollTimer = null;
+
         foreach (var watcher in _watchers)
         {
             watcher.EnableRaisingEvents = false;
@@ -505,6 +542,7 @@ public sealed partial class FeatureRepository : IDisposable
         foreach (var path in files)
         {
             string raw = ReadFileWithRetry(path);
+            RecordFileStampLocked(path);
             loaded.Add(new CommonLibraryFile
             {
                 FilePath = path,
@@ -596,6 +634,7 @@ public sealed partial class FeatureRepository : IDisposable
     {
         string rawSource = ReadFileWithRetry(filePath);
         DateTime lastWriteUtc = File.GetLastWriteTimeUtc(filePath);
+        RecordFileStampLocked(filePath);
         var def = CompileFromSource(filePath, rawSource, category, lastWriteUtc, _commonLibraries);
 
         if (_pathToId.TryGetValue(filePath, out var previousId) && previousId != def.Id)
@@ -606,6 +645,128 @@ public sealed partial class FeatureRepository : IDisposable
         _pathToId[filePath] = def.Id;
         _definitionsById[def.Id] = def;
         return def;
+    }
+
+    private void RecordFileStampLocked(string filePath)
+    {
+        try
+        {
+            var info = new FileInfo(filePath);
+            if (info.Exists)
+            {
+                _trackedFileStamps[filePath] = (info.LastWriteTimeUtc, info.Length);
+            }
+        }
+        catch
+        {
+            // Ignore transient stat failure.
+        }
+    }
+
+    private void PollForMissedFileChanges()
+    {
+        if (_disposed) return;
+        if (Interlocked.CompareExchange(ref _pollRunning, 1, 0) != 0) return;
+
+        try
+        {
+            // 1. Check Common libraries
+            if (Directory.Exists(CommonDirectory))
+            {
+                var currentCommonFiles = Directory.EnumerateFiles(CommonDirectory, "*.*", SearchOption.TopDirectoryOnly)
+                    .Where(f => IsCommonShaderExtension(f) && !IsIgnoredFile(f))
+                    .ToList();
+
+                foreach (var path in currentCommonFiles)
+                {
+                    if (HasStampChanged(path))
+                    {
+                        ScheduleCommonReload(path, deleted: false);
+                        return;
+                    }
+                }
+
+                List<string> trackedCommons;
+                lock (_lock)
+                {
+                    trackedCommons = _commonLibraries.Select(c => c.FilePath).ToList();
+                }
+                foreach (var oldPath in trackedCommons)
+                {
+                    if (!File.Exists(oldPath))
+                    {
+                        ScheduleCommonReload(oldPath, deleted: true);
+                        return;
+                    }
+                }
+            }
+
+            // 2. Check BuiltIn & Custom features
+            CheckFeatureDirectoryStamps(BuiltInDirectory, FeatureCategory.BuiltIn);
+            CheckFeatureDirectoryStamps(CustomDirectory, FeatureCategory.Custom);
+        }
+        catch
+        {
+            // Never crash background poll timer.
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _pollRunning, 0);
+        }
+    }
+
+    private void CheckFeatureDirectoryStamps(string directory, FeatureCategory category)
+    {
+        if (!Directory.Exists(directory)) return;
+
+        var currentFiles = Directory.EnumerateFiles(directory, "*.hlsl", SearchOption.TopDirectoryOnly)
+            .Where(f => !IsIgnoredFile(f))
+            .ToList();
+
+        foreach (var path in currentFiles)
+        {
+            if (HasStampChanged(path))
+            {
+                ScheduleFeatureReload(path, category, deleted: false);
+            }
+        }
+
+        List<string> trackedPaths;
+        lock (_lock)
+        {
+            trackedPaths = _pathToId.Keys
+                .Where(p => IsUnderDirectory(p, directory))
+                .ToList();
+        }
+        foreach (var oldPath in trackedPaths)
+        {
+            if (!File.Exists(oldPath))
+            {
+                ScheduleFeatureReload(oldPath, category, deleted: true);
+            }
+        }
+    }
+
+    private bool HasStampChanged(string filePath)
+    {
+        try
+        {
+            var info = new FileInfo(filePath);
+            if (!info.Exists) return false;
+
+            lock (_lock)
+            {
+                if (!_trackedFileStamps.TryGetValue(filePath, out var prev))
+                {
+                    return true;
+                }
+                return prev.LastWriteUtc != info.LastWriteTimeUtc || prev.Length != info.Length;
+            }
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static string ReadFileWithRetry(string path)
@@ -630,9 +791,12 @@ public sealed partial class FeatureRepository : IDisposable
 
     private void AttachFeatureWatcher(string directory, FeatureCategory category)
     {
-        var watcher = new FileSystemWatcher(directory, "*.hlsl")
+        // Watch *.* and filter .hlsl in C# so atomic safe-save temp-file renames (VS Code, VS, Notepad++)
+        // are always captured reliably on Windows.
+        var watcher = new FileSystemWatcher(directory, "*.*")
         {
-            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size | NotifyFilters.Attributes,
+            InternalBufferSize = 65536,
             IncludeSubdirectories = false,
             EnableRaisingEvents = true
         };
@@ -659,7 +823,8 @@ public sealed partial class FeatureRepository : IDisposable
     {
         var watcher = new FileSystemWatcher(directory, "*.*")
         {
-            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size | NotifyFilters.Attributes,
+            InternalBufferSize = 65536,
             IncludeSubdirectories = false,
             EnableRaisingEvents = true
         };
@@ -684,15 +849,15 @@ public sealed partial class FeatureRepository : IDisposable
 
     private void ScheduleFeatureReload(string fullPath, FeatureCategory category, bool deleted)
     {
-        if (_disposed || IsIgnoredFile(fullPath)) return;
+        if (_disposed || !fullPath.EndsWith(".hlsl", StringComparison.OrdinalIgnoreCase) || IsIgnoredFile(fullPath)) return;
 
         _debounceTimers.AddOrUpdate(
             fullPath,
-            path => new Timer(_ => ExecuteFeatureReload(path, category, deleted), null, 150, Timeout.Infinite),
+            path => new Timer(_ => ExecuteFeatureReload(path, category), null, 150, Timeout.Infinite),
             (path, existing) =>
             {
                 existing.Dispose();
-                return new Timer(_ => ExecuteFeatureReload(path, category, deleted), null, 150, Timeout.Infinite);
+                return new Timer(_ => ExecuteFeatureReload(path, category), null, 150, Timeout.Infinite);
             });
     }
 
@@ -703,15 +868,15 @@ public sealed partial class FeatureRepository : IDisposable
         var debounceKey = $"common::{fullPath}";
         _debounceTimers.AddOrUpdate(
             debounceKey,
-            _ => new Timer(_ => ExecuteCommonReload(fullPath, deleted), null, 150, Timeout.Infinite),
+            _ => new Timer(_ => ExecuteCommonReload(fullPath), null, 150, Timeout.Infinite),
             (_, existing) =>
             {
                 existing.Dispose();
-                return new Timer(_ => ExecuteCommonReload(fullPath, deleted), null, 150, Timeout.Infinite);
+                return new Timer(_ => ExecuteCommonReload(fullPath), null, 150, Timeout.Infinite);
             });
     }
 
-    private void ExecuteCommonReload(string fullPath, bool deleted)
+    private void ExecuteCommonReload(string fullPath)
     {
         if (_disposed) return;
 
@@ -721,9 +886,15 @@ public sealed partial class FeatureRepository : IDisposable
             timer.Dispose();
         }
 
+        bool actuallyDeleted = !File.Exists(fullPath);
+        if (actuallyDeleted)
+        {
+            lock (_lock) { _trackedFileStamps.Remove(fullPath); }
+        }
+
         try
         {
-            ReloadCommonAndAllFeatures(fullPath, deleted || !File.Exists(fullPath));
+            ReloadCommonAndAllFeatures(fullPath, actuallyDeleted);
         }
         catch (Exception ex)
         {
@@ -732,13 +903,13 @@ public sealed partial class FeatureRepository : IDisposable
                 new CommonLibraryReloadedEventArgs(
                     fullPath,
                     Path.GetFileName(fullPath),
-                    deleted,
+                    actuallyDeleted,
                     $"重載共通函式庫失敗：{ex.Message}",
                     0));
         }
     }
 
-    private void ExecuteFeatureReload(string fullPath, FeatureCategory category, bool deleted)
+    private void ExecuteFeatureReload(string fullPath, FeatureCategory category)
     {
         if (_disposed) return;
 
@@ -747,10 +918,13 @@ public sealed partial class FeatureRepository : IDisposable
             timer.Dispose();
         }
 
-        if (deleted || !File.Exists(fullPath))
+        // Check actual file existence rather than trusting transient Deleted events
+        // fired during atomic safe-save temp-file replacements!
+        if (!File.Exists(fullPath))
         {
             lock (_lock)
             {
+                _trackedFileStamps.Remove(fullPath);
                 if (_pathToId.Remove(fullPath, out var removedId))
                 {
                     _definitionsById.Remove(removedId);

@@ -91,3 +91,10 @@
   * [HlslWrapperGenerator.cs](src/ColorGrade.Core/Shaders/HlslWrapperGenerator.cs) 會自動依檔名順序將 `Features/Common/` 內所有 `.hlsl` / `.hlsli` 注入至每個 Feature（並附上 `#line 1 "Common/<檔名>"` 精準回報共通函式庫行號錯誤），任何 Feature 的 `Process(float2 uv)` 皆可直接呼叫而無需 `#include`。
   * [FeatureRepository.cs](src/ColorGrade.Core/Services/FeatureRepository.cs) 監聽 `Features/Common/` 變更，存檔後自動重編所有 Feature、清除 GPU Shader 快取（`D3D11PipelineEngine.EvictAllShaderCaches`）並即時熱重載畫面。
   * 新增 [CommonLibraryManagerDialog.xaml](src/ColorGrade.App/Views/CommonLibraryManagerDialog.xaml) 管理視窗（可由 Feature 管線標題列或新增 Feature 視窗開啟），支援清單檢視（顯示偵測到的函式名稱與編譯狀態）、建立新共通 `.hlsl`、內建編輯器即時驗證熱重載，以及外部編輯器選擇開啟。
+
+## v0.1.5 調整（已完成）
+* **版本號自動遞增**：[Directory.Build.props](Directory.Build.props) 更新為 `v0.1.5`。
+* **修正外部編輯 Feature 程式碼未即時更新影像，並新增手動「更新影像」按鈕（`F5`）**：
+  * 修正 [FeatureRepository.cs](src/ColorGrade.Core/Services/FeatureRepository.cs) 監聽機制：改用 `*.*` 監聽並在 C# 端過濾 `.hlsl`，且改以實際 `File.Exists` 判斷（避免 VS Code / Visual Studio / Antigravity 原子暫存檔覆寫時觸發 `Deleted` 誤刪 Feature），並加入 500ms 輕量級時間戳記輪詢備援，確保任何編輯器存檔皆能自動熱重載。
+  * 修正 [MainViewModel.cs](src/ColorGrade.App/ViewModels/MainViewModel.cs) 熱重載渲染刷新：移除 `WriteableBitmap.WritePixels` 外層多餘的 `Lock/Unlock`，熱重載後直接立即重繪並刷新畫面，避免視窗未聚焦時延遲更新。
+  * 新增 **`ReloadShadersCommand`**（支援 **`F5`** 快捷鍵）並於主視窗 **工具列** 與 **Feature 管線標題列** 加入 **「更新影像」** 按鈕，點擊即可強制重新讀取並編譯所有共通函式庫與 Feature、清除 GPU 快取並立即更新預覽影像。

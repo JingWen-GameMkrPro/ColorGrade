@@ -77,6 +77,11 @@ public partial class MainWindow : Window
             e.Handled = true;
             FitImageToViewport();
         }
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            _vm.ReloadShadersCommand.Execute(null);
+        }
         else if (e.Key == Key.Space && !e.IsRepeat && _vm.HasImage && Keyboard.FocusedElement is not TextBox)
         {
             e.Handled = true;

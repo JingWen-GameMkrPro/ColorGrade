@@ -328,6 +328,21 @@
                         <Button Style="{StaticResource GlassButtonStyle}"
                                 Padding="10,5"
                                 FontSize="11.5"
+                                Margin="0,0,8,0"
+                                Command="{Binding ReloadShadersCommand}"
+                                ToolTip="重新讀取並編譯所有 Feature / 共通函式庫並立即更新影像 (F5)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconRefresh}"
+                                      Stroke="{DynamicResource AccentCyanBrush}"
+                                      StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="13" Height="13" Stretch="Uniform"
+                                      Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="更新影像" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GlassButtonStyle}"
+                                Padding="10,5"
+                                FontSize="11.5"
                                 Click="OnThemeSettingsClick"
                                 ToolTip="自訂整體色調與按鈕漸層顏色">
                             <StackPanel Orientation="Horizontal">
@@ -538,6 +553,16 @@
                                 Padding="14,12">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardIconButtonStyle}"
+                                            Width="30" Height="30"
+                                            Margin="0,0,5,0"
+                                            Command="{Binding ReloadShadersCommand}"
+                                            ToolTip="重新編譯所有 Feature 並更新影像 (F5)">
+                                        <Path Data="{StaticResource IconRefresh}"
+                                              Stroke="{DynamicResource AccentCyanBrush}"
+                                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="13.5" Height="13.5" Stretch="Uniform" />
+                                    </Button>
                                     <Button Style="{StaticResource CardIconButtonStyle}"
                                             Width="30" Height="30"
                                             Margin="0,0,5,0"

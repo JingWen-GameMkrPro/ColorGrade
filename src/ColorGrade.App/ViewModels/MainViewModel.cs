@@ -192,6 +192,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand SaveImageCommand { get; }
     public RelayCommand SaveImageAsCommand { get; }
     public RelayCommand OpenCustomFolderCommand { get; }
+    public RelayCommand ReloadShadersCommand { get; }
 
     public event EventHandler<FeatureDefinition>? EditShaderRequested;
     public event EventHandler<FeatureDefinition>? ExternalEditRequested;
@@ -220,6 +221,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SaveImageCommand = new RelayCommand(ExecuteSaveImage, () => HasImage);
         SaveImageAsCommand = new RelayCommand(ExecuteSaveImageAs, () => HasImage);
         OpenCustomFolderCommand = new RelayCommand(ExecuteOpenCustomFolder);
+        ReloadShadersCommand = new RelayCommand(ExecuteReloadShaders);
 
         // Start with the built-in Exposure feature ready to use in the pipeline.
         var exposureDef = _repository.GetById("builtin.exposure");
@@ -371,19 +373,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _lastRenderedPixels = result.BgraPixels;
         RenderTimeMs = result.RenderTimeMs;
 
-        _displayBitmap.Lock();
-        try
-        {
-            _displayBitmap.WritePixels(
-                new Int32Rect(0, 0, result.Width, result.Height),
-                result.BgraPixels,
-                result.Width * 4,
-                0);
-        }
-        finally
-        {
-            _displayBitmap.Unlock();
-        }
+        // WritePixels manages its own lock and AddDirtyRect, ensuring WPF repaints immediately
+        // even when triggered from background Hot-Reload while the window is unfocused.
+        _displayBitmap.WritePixels(
+            new Int32Rect(0, 0, result.Width, result.Height),
+            result.BgraPixels,
+            result.Width * 4,
+            0);
 
         foreach (var nodeVm in FeatureStack)
         {
@@ -488,6 +484,48 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    public void ExecuteReloadShaders()
+    {
+        if (_disposed) return;
+
+        var (featureCount, commonCount, errorCount) = _repository.ReloadAll();
+        _engine.EvictAllShaderCaches();
+
+        var allDefs = _repository.GetAllDefinitionsSnapshot();
+        var defsByPath = allDefs.Values
+            .GroupBy(d => d.FilePath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var node in FeatureStack)
+        {
+            if (defsByPath.TryGetValue(node.Definition.FilePath, out var byPath))
+            {
+                node.UpdateDefinition(byPath);
+            }
+            else if (allDefs.TryGetValue(node.DefinitionId, out var byId))
+            {
+                node.UpdateDefinition(byId);
+            }
+        }
+
+        if (errorCount > 0)
+        {
+            HotReloadHasError = true;
+            HotReloadStatusText = $"重新編譯完成：{errorCount} 個 Shader 錯誤 ({DateTime.Now:HH:mm:ss})";
+            StatusMessage = $"已更新所有 Shader（有 {errorCount} 個編譯錯誤）";
+        }
+        else
+        {
+            HotReloadHasError = false;
+            HotReloadStatusText = $"已更新影像 · {featureCount} Feature · {commonCount} 共通庫 ({DateTime.Now:HH:mm:ss})";
+            StatusMessage = $"已重新編譯所有 Feature 並更新影像 ({DateTime.Now:HH:mm:ss})";
+        }
+
+        // Force an immediate GPU re-render and bitmap refresh right now.
+        _renderScheduled = false;
+        ExecuteRender();
+    }
+
     private void OnFeatureFileChanged(object? sender, FeatureReloadedEventArgs e)
     {
         if (_disposed) return;
@@ -513,6 +551,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 if (string.Equals(node.DefinitionId, e.Definition.Id, StringComparison.Ordinal) ||
                     string.Equals(node.Definition.FilePath, e.FilePath, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!string.Equals(node.DefinitionId, e.Definition.Id, StringComparison.Ordinal))
+                    {
+                        _engine.EvictShaderCache(node.DefinitionId);
+                    }
                     node.UpdateDefinition(e.Definition);
                 }
             }
@@ -528,7 +570,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 HotReloadHasError = true;
             }
 
-            RequestRender(markDirty: false);
+            // Re-render immediately so background Hot-Reload changes reflect on screen without delay.
+            _renderScheduled = false;
+            ExecuteRender();
         });
     }
 
@@ -564,7 +608,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 HotReloadHasError = true;
             }
 
-            RequestRender(markDirty: false);
+            _renderScheduled = false;
+            ExecuteRender();
         });
     }
 
