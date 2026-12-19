@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\Features\**\*.hlsl">
+    <None Include="..\..\Features\**\*.hlsl;..\..\Features\**\*.hlsli">
       <Link>Features\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

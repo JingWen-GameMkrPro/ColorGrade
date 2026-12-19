@@ -9,7 +9,11 @@ public static partial class HlslWrapperGenerator
     [GeneratedRegex(@"\bPSMain\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex PsMainRegex();
 
-    public static string Generate(FeatureMetadata metadata, string rawSource, string fileName)
+    public static string Generate(
+        FeatureMetadata metadata,
+        string rawSource,
+        string fileName,
+        IReadOnlyList<CommonLibraryFile>? commonLibraries = null)
     {
         var sb = new StringBuilder(rawSource.Length + 1600);
 
@@ -108,6 +112,19 @@ public static partial class HlslWrapperGenerator
         sb.AppendLine("    return dot(linearRgb, float3(0.2126, 0.7152, 0.0722));");
         sb.AppendLine("}");
         sb.AppendLine();
+
+        // Inject user-extensible common HLSL libraries (Features/Common/*.hlsl, *.hlsli)
+        // with per-file #line directives so compiler diagnostics point to exact Common/<file>(line).
+        if (commonLibraries is { Count: > 0 })
+        {
+            foreach (var lib in commonLibraries)
+            {
+                var escapedLibName = lib.FileName.Replace("\\", "/").Replace("\"", "'");
+                sb.AppendLine($"#line 1 \"Common/{escapedLibName}\"");
+                sb.AppendLine(lib.RawSource);
+                sb.AppendLine();
+            }
+        }
 
         // Map compiler diagnostics directly back to the user's .hlsl file line numbers.
         var escapedFileName = fileName.Replace("\\", "/").Replace("\"", "'");

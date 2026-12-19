@@ -10,8 +10,15 @@ namespace ColorGrade.App.Views;
 
 public partial class ShaderEditorWindow : Window
 {
+    private enum EditorMode
+    {
+        Feature,
+        Template,
+        CommonLibrary
+    }
+
     private readonly FeatureRepository _repository;
-    private readonly bool _isTemplateMode;
+    private readonly EditorMode _mode;
     private readonly string _targetFilePath;
     private FeatureDefinition? _definition;
     private bool _isDirty;
@@ -24,7 +31,7 @@ public partial class ShaderEditorWindow : Window
         WindowBackdropHelper.ApplyDarkGlassFrame(this);
         _repository = repository;
         _definition = definition;
-        _isTemplateMode = false;
+        _mode = EditorMode.Feature;
         _targetFilePath = definition.FilePath;
 
         Title = $"HLSL 編輯器 — {definition.FileName}";
@@ -35,7 +42,7 @@ public partial class ShaderEditorWindow : Window
             ? File.ReadAllText(definition.FilePath)
             : definition.RawSource);
 
-        UpdateDiagnostic(definition.CompileError, isTemplate: false);
+        UpdateDiagnostic(definition.CompileError);
         AttachEvents();
     }
 
@@ -45,7 +52,7 @@ public partial class ShaderEditorWindow : Window
         InitializeComponent();
         WindowBackdropHelper.ApplyDarkGlassFrame(this);
         _repository = repository;
-        _isTemplateMode = true;
+        _mode = EditorMode.Template;
         _targetFilePath = repository.TemplateFilePath;
 
         Title = "編輯自定義 Feature 模板 — _Template.hlsl";
@@ -55,11 +62,41 @@ public partial class ShaderEditorWindow : Window
         ResetTemplateButton.Visibility = Visibility.Visible;
         ApiHintText.Text =
             "可用佔位符：{{ID}}（Feature ID） · {{NAME}}（顯示名稱）  |  " +
-            "API：Sample(uv) · SamplePrevious(uv) · SampleOriginal(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c)";
+            "API：Sample(uv) · SamplePrevious(uv) · SampleOriginal(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c) · Features/Common/*.hlsl";
 
         SetEditorText(repository.GetCustomTemplateSource());
-        UpdateDiagnostic(repository.ValidateTemplateSource(CodeTextBox.Text), isTemplate: true);
+        UpdateDiagnostic(repository.ValidateTemplateSource(CodeTextBox.Text));
         AttachEvents();
+    }
+
+    private ShaderEditorWindow(FeatureRepository repository, string commonLibraryFilePath, bool isCommonLibrary)
+    {
+        InitializeComponent();
+        WindowBackdropHelper.ApplyDarkGlassFrame(this);
+        _repository = repository;
+        _mode = EditorMode.CommonLibrary;
+        _targetFilePath = commonLibraryFilePath;
+
+        var fileName = Path.GetFileName(commonLibraryFilePath);
+        Title = $"共通函式庫編輯器 — {fileName}";
+        HeaderTitleText.Text = $"共通函式庫  ({fileName})";
+        HeaderPathText.Text = commonLibraryFilePath;
+        SaveButtonText.Text = "儲存並熱重載全部 Feature (Ctrl+S)";
+        ApiHintText.Text =
+            "共通函式庫模式：此檔案內定義的所有函式會自動注入至每個 Feature 的 Process(uv)（不需 #include），存檔後會立即重編並熱重載所有 Feature！";
+
+        var lib = repository.GetCommonLibraryByPath(commonLibraryFilePath);
+        SetEditorText(File.Exists(commonLibraryFilePath)
+            ? File.ReadAllText(commonLibraryFilePath)
+            : lib?.RawSource ?? string.Empty);
+
+        UpdateDiagnostic(lib?.CompileError);
+        AttachEvents();
+    }
+
+    public static ShaderEditorWindow ForCommonLibrary(FeatureRepository repository, string filePath)
+    {
+        return new ShaderEditorWindow(repository, filePath, isCommonLibrary: true);
     }
 
     private void AttachEvents()
@@ -81,10 +118,15 @@ public partial class ShaderEditorWindow : Window
             }
         };
 
-        if (!_isTemplateMode)
+        if (_mode == EditorMode.Feature)
         {
             _repository.FeatureChanged += OnRepositoryFeatureChanged;
             Closed += (_, _) => _repository.FeatureChanged -= OnRepositoryFeatureChanged;
+        }
+        else if (_mode == EditorMode.CommonLibrary)
+        {
+            _repository.CommonLibraryChanged += OnRepositoryCommonLibraryChanged;
+            Closed += (_, _) => _repository.CommonLibraryChanged -= OnRepositoryCommonLibraryChanged;
         }
     }
 
@@ -120,14 +162,37 @@ public partial class ShaderEditorWindow : Window
                 string srcLabel = e.Definition.Metadata.DefaultInputSource == InputSourceMode.OriginalImage
                     ? "原始圖 (original)"
                     : "上一層 (previous)";
-                DiagnosticBorder.Background = new SolidColorBrush(Color.FromArgb(0x28, 0x34, 0xD3, 0x99));
-                DiagnosticBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x34, 0xD3, 0x99));
-                DiagnosticText.Foreground = (Brush)FindResource("AccentEmeraldBrush");
-                DiagnosticText.Text = $"↻ 已同步變更 ({DateTime.Now:HH:mm:ss}) — 輸入來源：{srcLabel}";
+                ShowSuccessDiagnostic($"↻ 已同步變更 ({DateTime.Now:HH:mm:ss}) — 輸入來源：{srcLabel}");
             }
             else
             {
-                UpdateDiagnostic(e.Definition.CompileError, isTemplate: false);
+                UpdateDiagnostic(e.Definition.CompileError);
+            }
+        });
+    }
+
+    private void OnRepositoryCommonLibraryChanged(object? sender, CommonLibraryReloadedEventArgs e)
+    {
+        if (e.WasDeleted) return;
+        if (!string.Equals(e.FilePath, _targetFilePath, StringComparison.OrdinalIgnoreCase)) return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_isDirty) return;
+
+            var lib = _repository.GetCommonLibraryByPath(_targetFilePath);
+            if (lib is not null)
+            {
+                SetEditorText(lib.RawSource);
+            }
+
+            if (string.IsNullOrWhiteSpace(e.CompileError))
+            {
+                ShowSuccessDiagnostic($"↻ 已同步外部變更 ({DateTime.Now:HH:mm:ss}) — 已重載 {e.ReloadedFeatureCount} 個 Feature。");
+            }
+            else
+            {
+                UpdateDiagnostic(e.CompileError);
             }
         });
     }
@@ -141,24 +206,31 @@ public partial class ShaderEditorWindow : Window
     {
         try
         {
-            if (_isTemplateMode)
+            switch (_mode)
             {
-                _repository.SaveCustomTemplateSource(CodeTextBox.Text);
-                _isDirty = false;
-                var validationErr = _repository.ValidateTemplateSource(CodeTextBox.Text);
-                UpdateDiagnostic(validationErr, isTemplate: true);
-            }
-            else if (_definition is not null)
-            {
-                _definition = _repository.SaveFeatureSource(_definition.FilePath, CodeTextBox.Text);
-                _isDirty = false;
-                HeaderTitleText.Text = $"{_definition.Metadata.Name}  ({_definition.FileName})";
-                UpdateDiagnostic(_definition.CompileError, isTemplate: false);
+                case EditorMode.Template:
+                    _repository.SaveCustomTemplateSource(CodeTextBox.Text);
+                    _isDirty = false;
+                    UpdateDiagnostic(_repository.ValidateTemplateSource(CodeTextBox.Text));
+                    break;
+
+                case EditorMode.CommonLibrary:
+                    var (_, validationErr) = _repository.SaveCommonLibrarySource(_targetFilePath, CodeTextBox.Text);
+                    _isDirty = false;
+                    UpdateDiagnostic(validationErr);
+                    break;
+
+                case EditorMode.Feature when _definition is not null:
+                    _definition = _repository.SaveFeatureSource(_definition.FilePath, CodeTextBox.Text);
+                    _isDirty = false;
+                    HeaderTitleText.Text = $"{_definition.Metadata.Name}  ({_definition.FileName})";
+                    UpdateDiagnostic(_definition.CompileError);
+                    break;
             }
         }
         catch (Exception ex)
         {
-            UpdateDiagnostic($"儲存失敗：{ex.Message}", isTemplate: _isTemplateMode);
+            UpdateDiagnostic($"儲存失敗：{ex.Message}");
         }
     }
 
@@ -174,19 +246,20 @@ public partial class ShaderEditorWindow : Window
         if (confirm != MessageBoxResult.Yes) return;
 
         SetEditorText(_repository.ResetCustomTemplateToDefault());
-        UpdateDiagnostic(_repository.ValidateTemplateSource(CodeTextBox.Text), isTemplate: true);
+        UpdateDiagnostic(_repository.ValidateTemplateSource(CodeTextBox.Text));
     }
 
-    private void UpdateDiagnostic(string? error, bool isTemplate)
+    private void UpdateDiagnostic(string? error)
     {
         if (string.IsNullOrWhiteSpace(error))
         {
-            DiagnosticBorder.Background = new SolidColorBrush(Color.FromArgb(0x28, 0x34, 0xD3, 0x99));
-            DiagnosticBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x34, 0xD3, 0x99));
-            DiagnosticText.Foreground = (Brush)FindResource("AccentEmeraldBrush");
-            DiagnosticText.Text = isTemplate
-                ? $"✓ 模板語法驗證通過 ({DateTime.Now:HH:mm:ss}) — 之後建立的自定義 Feature 將套用此模板。"
-                : $"✓ 編譯成功 ({DateTime.Now:HH:mm:ss}) — 已熱重載至管線。";
+            string msg = _mode switch
+            {
+                EditorMode.Template => $"✓ 模板語法驗證通過 ({DateTime.Now:HH:mm:ss}) — 之後建立的自定義 Feature 將套用此模板。",
+                EditorMode.CommonLibrary => $"✓ 共通函式庫編譯成功 ({DateTime.Now:HH:mm:ss}) — 已自動重編並熱重載所有 Feature。",
+                _ => $"✓ 編譯成功 ({DateTime.Now:HH:mm:ss}) — 已熱重載至管線。"
+            };
+            ShowSuccessDiagnostic(msg);
         }
         else
         {
@@ -195,6 +268,14 @@ public partial class ShaderEditorWindow : Window
             DiagnosticText.Foreground = (Brush)FindResource("AccentDangerBrush");
             DiagnosticText.Text = $"✕ {error}";
         }
+    }
+
+    private void ShowSuccessDiagnostic(string message)
+    {
+        DiagnosticBorder.Background = new SolidColorBrush(Color.FromArgb(0x28, 0x34, 0xD3, 0x99));
+        DiagnosticBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x34, 0xD3, 0x99));
+        DiagnosticText.Foreground = (Brush)FindResource("AccentEmeraldBrush");
+        DiagnosticText.Text = message;
     }
 
     private void OnOpenExternalClick(object sender, RoutedEventArgs e)

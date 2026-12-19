@@ -321,6 +321,18 @@ public sealed class D3D11PipelineEngine : IDisposable
         }
     }
 
+    public void EvictAllShaderCaches()
+    {
+        lock (_syncLock)
+        {
+            foreach (var cached in _shaderCache.Values)
+            {
+                cached.Shader.Dispose();
+            }
+            _shaderCache.Clear();
+        }
+    }
+
     private void SetupCommonPipelineState()
     {
         _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);

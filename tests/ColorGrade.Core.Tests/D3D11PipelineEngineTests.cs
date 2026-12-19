@@ -81,6 +81,13 @@ public sealed class D3D11PipelineEngineTests
             Assert.NotNull(def.CompiledBytecode);
         }
 
+        var commonLibs = repo.GetCommonLibraries();
+        Assert.Contains(commonLibs, c => c.FileName.Equals("ColorMath.hlsl", StringComparison.OrdinalIgnoreCase));
+        foreach (var lib in commonLibs)
+        {
+            Assert.True(string.IsNullOrEmpty(lib.CompileError), $"共通函式庫 '{lib.FileName}' 編譯失敗：{lib.CompileError}");
+        }
+
         var templateError = repo.ValidateTemplateSource(repo.GetCustomTemplateSource());
         Assert.True(string.IsNullOrEmpty(templateError), $"_Template.hlsl 語法驗證失敗：{templateError}");
     }

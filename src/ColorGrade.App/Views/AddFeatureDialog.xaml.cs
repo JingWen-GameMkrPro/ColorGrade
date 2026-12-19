@@ -68,6 +68,13 @@ public partial class AddFeatureDialog : Window
         }
     }
 
+    private void OnManageCommonLibrariesClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new CommonLibraryManagerDialog(_repository) { Owner = this };
+        dialog.ShowDialog();
+        LoadLists();
+    }
+
     private void OnEditTemplateClick(object sender, RoutedEventArgs e)
     {
         var editor = new ShaderEditorWindow(_repository) { Owner = this };

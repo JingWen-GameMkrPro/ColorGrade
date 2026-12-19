@@ -540,6 +540,16 @@
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Style="{StaticResource CardIconButtonStyle}"
                                             Width="30" Height="30"
+                                            Margin="0,0,5,0"
+                                            Click="OnManageCommonLibrariesClick"
+                                            ToolTip="管理 / 編輯共通 HLSL 函式庫 (Features/Common)">
+                                        <Path Data="{StaticResource IconLibrary}"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="14" Height="14" Stretch="Uniform" />
+                                    </Button>
+                                    <Button Style="{StaticResource CardIconButtonStyle}"
+                                            Width="30" Height="30"
                                             Margin="0,0,6,0"
                                             Click="OnEditTemplateClick"
                                             ToolTip="編輯自定義 Feature 模板 (_Template.hlsl)">

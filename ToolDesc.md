@@ -83,3 +83,11 @@
   * 移除 [FeatureInputSourceSync.cs](src/ColorGrade.Core/Shaders/FeatureInputSourceSync.cs) 中所有改寫 `Process(...)` 程式碼的邏輯；切換卡片輸入來源時，**只更新 `@feature` JSON 區塊內的 `"inputSource": "previous" | "original"`**，下方所有 HLSL 程式碼逐字元完整保留不動。
   * 於 [HlslWrapperGenerator.cs](src/ColorGrade.Core/Shaders/HlslWrapperGenerator.cs) 提供系統介面函式 `float4 Sample(float2 uv)`，內部會自動依據目前 JSON / 卡片的 `inputSource`（`InputIsOriginal`）呼叫 `SampleOriginal(uv)` 或 `SamplePrevious(uv)`（同時保留 `SampleInput(uv)` 作為向後相容別名，以及 `SamplePrevious(uv)` / `SampleOriginal(uv)` 供進階雙圖混合使用）。
   * 更新預設範本 [\_Template.hlsl](Features/Custom/_Template.hlsl) 與內建編輯器提示列，統一示範 `float4 color = Sample(uv);`。
+
+## v0.1.4 調整（已完成）
+* **版本號自動遞增**：[Directory.Build.props](Directory.Build.props) 更新為 `v0.1.4`。
+* **可擴充共通 HLSL 函式庫（`Features/Common/*.hlsl`、`*.hlsli`）**：
+  * 新增 `Features/Common/` 目錄與預設範例函式庫 [ColorMath.hlsl](Features/Common/ColorMath.hlsl)（內含 `RgbToHsv`、`HsvToRgb`、`ApplySaturation`、`ApplyContrast`、`ACESFilm`）。
+  * [HlslWrapperGenerator.cs](src/ColorGrade.Core/Shaders/HlslWrapperGenerator.cs) 會自動依檔名順序將 `Features/Common/` 內所有 `.hlsl` / `.hlsli` 注入至每個 Feature（並附上 `#line 1 "Common/<檔名>"` 精準回報共通函式庫行號錯誤），任何 Feature 的 `Process(float2 uv)` 皆可直接呼叫而無需 `#include`。
+  * [FeatureRepository.cs](src/ColorGrade.Core/Services/FeatureRepository.cs) 監聽 `Features/Common/` 變更，存檔後自動重編所有 Feature、清除 GPU Shader 快取（`D3D11PipelineEngine.EvictAllShaderCaches`）並即時熱重載畫面。
+  * 新增 [CommonLibraryManagerDialog.xaml](src/ColorGrade.App/Views/CommonLibraryManagerDialog.xaml) 管理視窗（可由 Feature 管線標題列或新增 Feature 視窗開啟），支援清單檢視（顯示偵測到的函式名稱與編譯狀態）、建立新共通 `.hlsl`、內建編輯器即時驗證熱重載，以及外部編輯器選擇開啟。

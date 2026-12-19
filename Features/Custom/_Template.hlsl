@@ -31,6 +31,7 @@
 //   InputIsOriginal     -> int（1 = 原始圖、0 = 上一層輸出）
 //   PassIndex           -> int（目前位於第幾個啟用的計算 Pass，從 0 開始）
 //   ImageSize / TexelSize / SrgbToLinear(c) / LinearToSrgb(c) / Luminance(c)
+//   共通函式庫 (Features/Common/*.hlsl) 內的所有函式皆可直接呼叫，無需 #include
 
 float4 Process(float2 uv)
 {

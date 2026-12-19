@@ -213,6 +213,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _repository = new FeatureRepository();
         _repository.ScanAndLoadAll();
         _repository.FeatureChanged += OnFeatureFileChanged;
+        _repository.CommonLibraryChanged += OnCommonLibraryChanged;
         _repository.StartWatching();
 
         OpenImageCommand = new RelayCommand(ExecuteOpenImage);
@@ -531,14 +532,52 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         });
     }
 
+    private void OnCommonLibraryChanged(object? sender, CommonLibraryReloadedEventArgs e)
+    {
+        if (_disposed) return;
+
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+
+            _engine.EvictAllShaderCaches();
+            var allDefs = _repository.GetAllDefinitionsSnapshot();
+
+            foreach (var node in FeatureStack)
+            {
+                if (allDefs.TryGetValue(node.DefinitionId, out var updatedDef))
+                {
+                    node.UpdateDefinition(updatedDef);
+                }
+            }
+
+            if (string.IsNullOrEmpty(e.CompileError))
+            {
+                string action = e.WasDeleted ? "已移除" : "已熱重載";
+                HotReloadStatusText = $"共通函式庫{action}：{e.FileName} ({DateTime.Now:HH:mm:ss})";
+                HotReloadHasError = false;
+                StatusMessage = $"共通函式庫 {e.FileName} 更新，已重編 {e.ReloadedFeatureCount} 個 Feature";
+            }
+            else
+            {
+                HotReloadStatusText = $"共通函式庫錯誤：{e.FileName}";
+                HotReloadHasError = true;
+            }
+
+            RequestRender(markDirty: false);
+        });
+    }
+
     private void UpdateHotReloadSummary()
     {
         var all = _repository.GetAllDefinitionsSnapshot().Values.ToList();
-        int errCount = all.Count(d => !string.IsNullOrEmpty(d.CompileError));
+        var commons = _repository.GetCommonLibraries();
+        int errCount = all.Count(d => !string.IsNullOrEmpty(d.CompileError)) +
+                       commons.Count(c => !string.IsNullOrEmpty(c.CompileError));
         HotReloadHasError = errCount > 0;
         HotReloadStatusText = errCount > 0
             ? $"Hot-Reload：{errCount} 個 Shader 編譯錯誤"
-            : $"Hot-Reload 就緒 · {all.Count} 個 Feature";
+            : $"Hot-Reload 就緒 · {all.Count} Feature · {commons.Count} 共通庫";
     }
 
     private void OnNodeStateChanged(object? sender, EventArgs e)
@@ -583,6 +622,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _repository.FeatureChanged -= OnFeatureFileChanged;
+        _repository.CommonLibraryChanged -= OnCommonLibraryChanged;
         _repository.Dispose();
         _engine.Dispose();
     }

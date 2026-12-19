@@ -105,6 +105,12 @@ public partial class MainWindow : Window
         win.ShowDialog();
     }
 
+    private void OnManageCommonLibrariesClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new CommonLibraryManagerDialog(_vm.Repository) { Owner = this };
+        dialog.ShowDialog();
+    }
+
     private void OnEditTemplateClick(object sender, RoutedEventArgs e)
     {
         var editor = new ShaderEditorWindow(_vm.Repository) { Owner = this };

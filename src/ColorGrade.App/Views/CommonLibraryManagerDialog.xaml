@@ -1,0 +1,185 @@
+<Window x:Class="ColorGrade.App.Views.CommonLibraryManagerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="共通 HLSL 函式庫 (Features/Common)"
+        Width="600"
+        Height="540"
+        MinWidth="480"
+        MinHeight="400"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFontFamily}"
+        ShowInTaskbar="False">
+
+    <Grid>
+        <Rectangle Fill="{DynamicResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Padding="11,5"
+                        VerticalAlignment="Top"
+                        Click="OnOpenCommonFolderClick"
+                        ToolTip="在檔案總管開啟 Features/Common 資料夾">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconOpen}"
+                              Fill="{StaticResource TextSecondaryBrush}"
+                              Width="13" Height="13" Stretch="Uniform"
+                              Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="開啟資料夾" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="共通 HLSL 函式庫" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="此處所有 .hlsl / .hlsli 定義的函式皆會自動注入至每個 Feature，可直接於 Process(uv) 呼叫並支援即時熱重載"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Common Library Files List -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <StackPanel>
+                    <ItemsControl x:Name="CommonFilesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource CardSurfaceBrush}"
+                                        BorderBrush="{StaticResource GlassBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="11"
+                                        Padding="14,11"
+                                        Margin="0,0,0,9">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <Button Style="{StaticResource GlassButtonStyle}"
+                                                    Padding="10,5"
+                                                    FontSize="11.5"
+                                                    Margin="0,0,6,0"
+                                                    Tag="{Binding}"
+                                                    Click="OnEditInternalClick"
+                                                    ToolTip="以內建編輯器編輯">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconCode}"
+                                                          Stroke="{StaticResource TextPrimaryBrush}"
+                                                          StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                          Width="12" Height="12" Stretch="Uniform"
+                                                          Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="編輯" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource GlassButtonStyle}"
+                                                    Padding="9,5"
+                                                    FontSize="11.5"
+                                                    Tag="{Binding}"
+                                                    Click="OnOpenExternalClick"
+                                                    ToolTip="選擇外部編輯器開啟">
+                                                <Path Data="{StaticResource IconExternalLink}"
+                                                      Stroke="{StaticResource TextPrimaryBrush}"
+                                                      StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      Width="12" Height="12" Stretch="Uniform" />
+                                            </Button>
+                                        </StackPanel>
+
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7.5" Height="7.5" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{StaticResource AccentEmeraldBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                                    <Setter Property="Fill" Value="{StaticResource AccentDangerBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontSize="13.5"
+                                                           FontWeight="SemiBold"
+                                                           FontFamily="{StaticResource MonoFontFamily}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding FunctionsSummary}"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontFamily="{StaticResource MonoFontFamily}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" />
+                                            <TextBlock Text="{Binding CompileError}"
+                                                       Foreground="#FDA4AF"
+                                                       FontFamily="{StaticResource MonoFontFamily}"
+                                                       FontSize="10.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,5,0,0"
+                                                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock x:Name="EmptyHint"
+                               Text="Features/Common/ 目前尚無共通函式庫，可在下方建立新的 .hlsl 檔案。"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="12"
+                               Margin="4,6,0,0"
+                               Visibility="Collapsed" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Create New Common Library Bar -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource GlassPanelBrush}"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12"
+                    Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                        <TextBlock Text="建立新共通函式庫 (.hlsl)"
+                                   FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,0,0,5" />
+                        <TextBox x:Name="NewLibraryNameBox"
+                                 Style="{StaticResource GlassTextBoxStyle}"
+                                 FontFamily="{StaticResource AppFontFamily}"
+                                 FontSize="12.5"
+                                 Padding="8,5"
+                                 Text="MyColorUtils" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource GradientButtonStyle}"
+                            VerticalAlignment="Bottom"
+                            Click="OnCreateLibraryClick"
+                            Padding="14,7">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconPlus}"
+                                  Fill="White" Width="12" Height="12" Stretch="Uniform"
+                                  Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="建立並編輯" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
