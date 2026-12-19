@@ -47,6 +47,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool HasFeatures => FeatureStack.Count > 0;
 
     public FeatureRepository Repository => _repository;
+    public ColorAnalysisViewModel ColorAnalysis { get; } = new();
 
     public string? CurrentFilePath
     {
@@ -380,6 +381,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             result.BgraPixels,
             result.Width * 4,
             0);
+
+        ColorAnalysis.ScheduleAnalyze(result.Width, result.Height, result.BgraPixels);
 
         foreach (var nodeVm in FeatureStack)
         {

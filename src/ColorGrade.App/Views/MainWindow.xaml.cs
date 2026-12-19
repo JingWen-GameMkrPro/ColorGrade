@@ -274,6 +274,36 @@ public partial class MainWindow : Window
     }
 
     // =========================================================================
+    // Direct Numeric Parameter Input Handlers
+    // =========================================================================
+
+    private void OnParamTextBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+
+        if (e.Key == Key.Enter)
+        {
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            box.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+            Keyboard.ClearFocus();
+            e.Handled = true;
+        }
+    }
+
+    private void OnParamTextBoxGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+        {
+            box.Dispatcher.BeginInvoke(() => box.SelectAll());
+        }
+    }
+
+    // =========================================================================
     // Viewport Drag-and-Drop Image Open, Zoom, Pan, and Pixel Inspector
     // =========================================================================
 

@@ -9,7 +9,7 @@
 * **視覺風格**：整體採用 Antigravity 風格的深色主題（Dark Theme）。
 * **元件質感**：按鈕與互動元件參考現代主流 App 設計語言（結合漸層、流體感、毛玻璃 Glassmorphism 效果）。
 * **畫面佈局**：請嚴格參考附件圖片排版：
-  ![UI 排版參考](image.png)
+  ![alt text](image-1.png)
 
 ## 3. 功能模組規格
 
@@ -98,3 +98,13 @@
   * 修正 [FeatureRepository.cs](src/ColorGrade.Core/Services/FeatureRepository.cs) 監聽機制：改用 `*.*` 監聽並在 C# 端過濾 `.hlsl`，且改以實際 `File.Exists` 判斷（避免 VS Code / Visual Studio / Antigravity 原子暫存檔覆寫時觸發 `Deleted` 誤刪 Feature），並加入 500ms 輕量級時間戳記輪詢備援，確保任何編輯器存檔皆能自動熱重載。
   * 修正 [MainViewModel.cs](src/ColorGrade.App/ViewModels/MainViewModel.cs) 熱重載渲染刷新：移除 `WriteableBitmap.WritePixels` 外層多餘的 `Lock/Unlock`，熱重載後直接立即重繪並刷新畫面，避免視窗未聚焦時延遲更新。
   * 新增 **`ReloadShadersCommand`**（支援 **`F5`** 快捷鍵）並於主視窗 **工具列** 與 **Feature 管線標題列** 加入 **「更新影像」** 按鈕，點擊即可強制重新讀取並編譯所有共通函式庫與 Feature、清除 GPU 快取並立即更新預覽影像。
+## v0.1.6 調整（已完成）
+* **版本號自動遞增**：[Directory.Build.props](Directory.Build.props) 更新為 `v0.1.6`。
+* **Feature 參數支援直接數值輸入**：[FeatureParamViewModel.cs](src/ColorGrade.App/ViewModels/FeatureParamViewModel.cs) 與 [MainWindow.xaml](src/ColorGrade.App/Views/MainWindow.xaml) 為 `float`、`int`、`color`（可編輯 `#RRGGBB` Hex 與 R/G/B 浮點輸入框）、`vec2`（X/Y）、`vec3`（X/Y/Z）全面加入可編輯輸入框；點擊自動全選、`Enter` 套用、`Esc` 還原、離焦自動驗證夾限。
+* **更新為五區塊排版（嚴格對應 [image-1.png](image-1.png)）並新增即時「色彩分析」面板**：
+  * 中間列升級為三欄可拖曳分隔排版：**`讀取影像區塊` | `色彩分析區塊` | `Feature區塊`**。
+  * 新增 [ColorAnalysisService.cs](src/ColorGrade.Core/Analysis/ColorAnalysisService.cs)（背景執行緒非同步採樣與合併排程，不影響滑桿拖曳流暢度）與 [ColorAnalysisViewModel.cs](src/ColorGrade.App/ViewModels/ColorAnalysisViewModel.cs)，內建四項 Photoshop / 調色標準圖表與統計：
+    1. **直方圖（Histogram）**：支援 `亮度` / `RGB 疊加` / `三色分離` 切換與 `Log` 對數刻度，並即時提示暗部／高光裁切百分比。
+    2. **波形示波器（Waveform / RGB Parade）**：支援 `亮度波形` 與 `RGB 並列` 切換。
+    3. **向量示波器（Vectorscope）**：Rec.709 Cb/Cr 色度圓盤，含 50%/100% 飽和度環、膚色參考線與 R/Mg/B/Cy/G/Yl 目標框。
+    4. **色彩統計（Statistics）**：亮度均值（Mean）、標準差（Std Dev）、中位數（Median）、平均飽和度，以及 R/G/B 通道均值。
