@@ -384,6 +384,7 @@
                         MouseMove="OnViewportMouseMove"
                         MouseLeftButtonUp="OnViewportMouseUp"
                         MouseLeave="OnViewportMouseLeave"
+                        SizeChanged="OnViewportSizeChanged"
                         Effect="{StaticResource PanelShadow}">
                     <Grid>
                         <!-- Subtle Studio Grid Backdrop -->
@@ -411,16 +412,18 @@
                             </Rectangle.Fill>
                         </Rectangle>
 
-                        <!-- Zoomable & Pannable Image Surface -->
-                        <Grid HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+                        <!-- Zoomable & Pannable Image Surface (Canvas never clips child before RenderTransform) -->
+                        <Canvas x:Name="ViewportCanvas"
+                                ClipToBounds="True"
+                                Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
                             <Image x:Name="ViewportImage"
                                    Source="{Binding DisplayBitmap}"
-                                   Stretch="None"
+                                   Width="{Binding ImageWidth}"
+                                   Height="{Binding ImageHeight}"
+                                   Stretch="Fill"
                                    RenderOptions.BitmapScalingMode="HighQuality"
                                    SnapsToDevicePixels="True"
-                                   RenderTransformOrigin="0.5,0.5">
+                                   RenderTransformOrigin="0,0">
                                 <Image.RenderTransform>
                                     <TransformGroup>
                                         <ScaleTransform x:Name="ImageScale" ScaleX="1" ScaleY="1" />
@@ -428,7 +431,7 @@
                                     </TransformGroup>
                                 </Image.RenderTransform>
                             </Image>
-                        </Grid>
+                        </Canvas>
 
                         <!-- Empty State Drop Card -->
                         <Border HorizontalAlignment="Center"

@@ -150,7 +150,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _zoomLevel;
         set
         {
-            var clamped = Math.Clamp(value, 0.1, 16.0);
+            var clamped = Math.Clamp(value, 0.02, 16.0);
             if (SetProperty(ref _zoomLevel, clamped))
             {
                 ZoomText = $"{clamped * 100:0}%";

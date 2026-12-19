@@ -40,6 +40,7 @@
 * **動態規格準則**：本文件為動態更新的規格企劃書（Single Source of Truth），後續所有變更與實作一律以本文件最新內容為準。
 * **技術建議權限**：文件中所提及的實現方式若非最佳解，或業界有更推薦、更標準的專業做法（含框架選擇、Shader 編譯方式、UI 效能優化等），**請務必主動提出並說明理由**，不需盲目照單全收。
 * 該專案由 git 版本管理，每個對話變更為一個 commit
+* 每次功能更新與修正皆自動遞增版本編號（單一來源：[Directory.Build.props](Directory.Build.props)）
 
 ## 5. 已確認技術架構與實作規範（v0.1.0）
 * **應用程式架構**：`.NET 8 (C# WPF)` 純 Windows 原生桌面執行檔（`ColorGrade.exe`），方案分為 `ColorGrade.Core`（渲染引擎與服務）、`ColorGrade.App`（WPF GUI）、`ColorGrade.Core.Tests`（單元與 GPU 整合測試）。
@@ -63,3 +64,8 @@
   * `SampleOriginal(uv)`：永遠讀取原始影像（Linear RGBA16F）。
   * `IsOriginalInput()`（新增 HLSL 輔助函式）與 `InputIsOriginal`（`cbuffer FrameParams` 內 `int`：`1` = 原始圖、`0` = 上一層輸出）：供自定義 HLSL 明確判斷並執行條件分支邏輯。
   * `PassIndex`（`int`）：目前啟用管線中的計算 Pass 索引（從 0 開始）。
+
+## v0.1.1 調整（已完成）
+* **自動更新版本編號**：建立根目錄 [Directory.Build.props](Directory.Build.props) 作為唯一版本來源（`v0.1.0` → `v0.1.1`），移除各 `.csproj` 重複的 `<Version>` 設定；資訊列與視窗標題皆自動讀取組件版本。
+* **修正開啟影像被裁切問題**：將預覽區塊改為 `<Canvas>` 搭配 `Width`/`Height` 明確綁定與 `RenderTransformOrigin="0,0"`（避免 WPF `Grid` 在縮放前預先裁切大圖），支援視窗縮放／拉動分隔線自動重新符合視窗，並升級為以滑鼠游標為中心縮放與更精準的像素座標換算（最低縮放降至 `2%`）。
+* **修正 `.jpg` 讀取異常**：改為先讀入記憶體並保持 `MemoryStream` 在解碼、色彩轉換與 `CopyPixels` 全程開啟（同時不鎖定原檔，保留安全覆寫），加入 EXIF Orientation（2–8）自動轉正、CMYK / ICC 色彩設定檔轉換與損毀設定檔回退機制，並強制非透明格式（JPEG / RGB / Grayscale）`Alpha = 255`。

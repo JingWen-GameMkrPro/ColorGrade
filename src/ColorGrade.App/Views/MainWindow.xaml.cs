@@ -15,6 +15,7 @@ public partial class MainWindow : Window
 
     // Viewport pan state
     private bool _isPanning;
+    private bool _isFitMode = true;
     private Point _panStartMouse;
     private Point _panStartOffset;
 
@@ -283,43 +284,54 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_vm.HasImage && _isFitMode)
+        {
+            FitImageToViewport();
+        }
+    }
+
     private void OnFitZoomClick(object sender, RoutedEventArgs e) => FitImageToViewport();
 
     private void OnActualZoomClick(object sender, RoutedEventArgs e)
     {
         if (!_vm.HasImage) return;
-        ApplyZoom(1.0, resetPan: true);
+        _isFitMode = false;
+        double viewW = ViewportContainer.ActualWidth;
+        double viewH = ViewportContainer.ActualHeight;
+        ImageScale.ScaleX = 1.0;
+        ImageScale.ScaleY = 1.0;
+        ImageTranslate.X = (viewW - _vm.ImageWidth) * 0.5;
+        ImageTranslate.Y = (viewH - _vm.ImageHeight) * 0.5;
+        _vm.ZoomLevel = 1.0;
+        UpdateBitmapScalingMode(1.0);
     }
 
     private void FitImageToViewport()
     {
         if (!_vm.HasImage || _vm.ImageWidth <= 0 || _vm.ImageHeight <= 0) return;
 
-        double viewW = Math.Max(100, ViewportContainer.ActualWidth - 36);
-        double viewH = Math.Max(100, ViewportContainer.ActualHeight - 36);
-        double scale = Math.Min(viewW / _vm.ImageWidth, viewH / _vm.ImageHeight);
-        scale = Math.Clamp(scale, 0.1, 4.0);
+        double viewW = ViewportContainer.ActualWidth;
+        double viewH = ViewportContainer.ActualHeight;
+        if (viewW < 20 || viewH < 20)
+        {
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, FitImageToViewport);
+            return;
+        }
+
+        double availW = Math.Max(40, viewW - 36);
+        double availH = Math.Max(40, viewH - 36);
+        double scale = Math.Min(availW / _vm.ImageWidth, availH / _vm.ImageHeight);
+        scale = Math.Clamp(scale, 0.02, 16.0);
 
         ImageScale.ScaleX = scale;
         ImageScale.ScaleY = scale;
-        ImageTranslate.X = 0;
-        ImageTranslate.Y = 0;
+        ImageTranslate.X = (viewW - _vm.ImageWidth * scale) * 0.5;
+        ImageTranslate.Y = (viewH - _vm.ImageHeight * scale) * 0.5;
+        _isFitMode = true;
         _vm.ZoomLevel = scale;
         _vm.ZoomText = "符合";
-        UpdateBitmapScalingMode(scale);
-    }
-
-    private void ApplyZoom(double scale, bool resetPan = false)
-    {
-        scale = Math.Clamp(scale, 0.1, 16.0);
-        ImageScale.ScaleX = scale;
-        ImageScale.ScaleY = scale;
-        if (resetPan)
-        {
-            ImageTranslate.X = 0;
-            ImageTranslate.Y = 0;
-        }
-        _vm.ZoomLevel = scale;
         UpdateBitmapScalingMode(scale);
     }
 
@@ -333,8 +345,23 @@ public partial class MainWindow : Window
     private void OnViewportMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (!_vm.HasImage) return;
+        _isFitMode = false;
+
+        Point mouse = e.GetPosition(ViewportCanvas);
+        double oldScale = Math.Max(0.001, ImageScale.ScaleX);
         double factor = e.Delta > 0 ? 1.15 : 1.0 / 1.15;
-        ApplyZoom(ImageScale.ScaleX * factor);
+        double newScale = Math.Clamp(oldScale * factor, 0.02, 16.0);
+
+        double imgX = (mouse.X - ImageTranslate.X) / oldScale;
+        double imgY = (mouse.Y - ImageTranslate.Y) / oldScale;
+
+        ImageScale.ScaleX = newScale;
+        ImageScale.ScaleY = newScale;
+        ImageTranslate.X = mouse.X - imgX * newScale;
+        ImageTranslate.Y = mouse.Y - imgY * newScale;
+
+        _vm.ZoomLevel = newScale;
+        UpdateBitmapScalingMode(newScale);
         e.Handled = true;
     }
 
@@ -347,7 +374,7 @@ public partial class MainWindow : Window
             return;
         }
         _isPanning = true;
-        _panStartMouse = e.GetPosition(ViewportContainer);
+        _panStartMouse = e.GetPosition(ViewportCanvas);
         _panStartOffset = new Point(ImageTranslate.X, ImageTranslate.Y);
         ViewportContainer.CaptureMouse();
     }
@@ -356,16 +383,21 @@ public partial class MainWindow : Window
     {
         if (!_vm.HasImage) return;
 
+        Point pt = e.GetPosition(ViewportCanvas);
         if (_isPanning && e.LeftButton == MouseButtonState.Pressed)
         {
-            var delta = e.GetPosition(ViewportContainer) - _panStartMouse;
+            var delta = pt - _panStartMouse;
+            if (Math.Abs(delta.X) > 1 || Math.Abs(delta.Y) > 1)
+            {
+                _isFitMode = false;
+            }
             ImageTranslate.X = _panStartOffset.X + delta.X;
             ImageTranslate.Y = _panStartOffset.Y + delta.Y;
         }
 
-        var imgPos = e.GetPosition(ViewportImage);
-        int px = (int)Math.Floor(imgPos.X);
-        int py = (int)Math.Floor(imgPos.Y);
+        double scale = Math.Max(0.001, ImageScale.ScaleX);
+        int px = (int)Math.Floor((pt.X - ImageTranslate.X) / scale);
+        int py = (int)Math.Floor((pt.Y - ImageTranslate.Y) / scale);
         _vm.UpdateHoveredPixel(px, py);
     }
 

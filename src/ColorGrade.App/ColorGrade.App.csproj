@@ -9,7 +9,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ColorGrade.App</RootNamespace>
     <AssemblyName>ColorGrade</AssemblyName>
-    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
