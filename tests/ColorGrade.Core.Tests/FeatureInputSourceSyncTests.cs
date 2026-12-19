@@ -7,12 +7,18 @@ namespace ColorGrade.Core.Tests;
 
 public sealed class FeatureInputSourceSyncTests
 {
+    private static string ExtractBodyAfterHeader(string source)
+    {
+        int end = source.IndexOf("*/", StringComparison.Ordinal);
+        return end < 0 ? source : source[(end + 2)..];
+    }
+
     [Fact]
     public void FeatureMetadataParser_ParsesInputSourceValues_AndRejectsInvalid()
     {
         const string origHlsl = """
             /* @feature { "id": "t.o", "name": "Orig", "inputSource": "original" } */
-            float4 Process(float2 uv) { return SampleOriginal(uv); }
+            float4 Process(float2 uv) { return Sample(uv); }
             """;
         var (origMeta, origErr) = FeatureMetadataParser.Parse(origHlsl, "Orig", FeatureCategory.Custom);
         Assert.Null(origErr);
@@ -21,7 +27,7 @@ public sealed class FeatureInputSourceSyncTests
 
         const string prevHlsl = """
             /* @feature { "id": "t.p", "name": "Prev", "inputSource": "previous" } */
-            float4 Process(float2 uv) { return SamplePrevious(uv); }
+            float4 Process(float2 uv) { return Sample(uv); }
             """;
         var (prevMeta, prevErr) = FeatureMetadataParser.Parse(prevHlsl, "Prev", FeatureCategory.Custom);
         Assert.Null(prevErr);
@@ -30,7 +36,7 @@ public sealed class FeatureInputSourceSyncTests
 
         const string badHlsl = """
             /* @feature { "id": "t.b", "name": "Bad", "inputSource": "unknown" } */
-            float4 Process(float2 uv) { return SampleInput(uv); }
+            float4 Process(float2 uv) { return Sample(uv); }
             """;
         var (_, badErr) = FeatureMetadataParser.Parse(badHlsl, "Bad", FeatureCategory.Custom);
         Assert.NotNull(badErr);
@@ -38,7 +44,42 @@ public sealed class FeatureInputSourceSyncTests
     }
 
     [Fact]
-    public void ApplyInputSourceToSource_LegacyShaderWithoutJsonField_InsertsAndRewritesBidirectionally()
+    public void ApplyInputSourceToSource_UpdatesOnlyJson_LeavesUserHlslCodeByteForByteUntouched()
+    {
+        const string source = """
+            /* @feature
+            {
+              "id": "custom.iface",
+              "name": "Interface Shader",
+              "inputSource": "previous",
+              "params": []
+            }
+            */
+
+            // 使用者自訂註解與排版必須完全不被更動
+            float4 Process(float2 uv)
+            {
+                float4 c = Sample(uv);
+                float4 refOrig = SampleOriginal(uv);
+                float4 refPrev = SamplePrevious(uv);
+                return (c + refOrig + refPrev) * (1.0 / 3.0);
+            }
+            """;
+
+        string originalBody = ExtractBodyAfterHeader(source);
+
+        var toOriginal = FeatureInputSourceSync.ApplyInputSourceToSource(source, InputSourceMode.OriginalImage);
+        Assert.Contains("\"inputSource\": \"original\"", toOriginal);
+        Assert.Equal(originalBody, ExtractBodyAfterHeader(toOriginal));
+
+        var toPrevious = FeatureInputSourceSync.ApplyInputSourceToSource(toOriginal, InputSourceMode.PreviousOutput);
+        Assert.Contains("\"inputSource\": \"previous\"", toPrevious);
+        Assert.DoesNotContain("\"inputSource\": \"original\"", toPrevious);
+        Assert.Equal(originalBody, ExtractBodyAfterHeader(toPrevious));
+    }
+
+    [Fact]
+    public void ApplyInputSourceToSource_LegacyShaderWithoutJsonField_InsertsInputSourceWithoutTouchingCode()
     {
         const string legacy = """
             /* @feature
@@ -56,75 +97,15 @@ public sealed class FeatureInputSourceSyncTests
             }
             """;
 
+        string originalBody = ExtractBodyAfterHeader(legacy);
+
         var toOriginal = FeatureInputSourceSync.ApplyInputSourceToSource(legacy, InputSourceMode.OriginalImage);
         Assert.Contains("\"inputSource\": \"original\"", toOriginal);
-        Assert.Contains("SampleOriginal(uv)", toOriginal);
+        Assert.Equal(originalBody, ExtractBodyAfterHeader(toOriginal));
+
         var origDef = FeatureRepository.CompileFromSource("Legacy.hlsl", toOriginal, FeatureCategory.Custom, DateTime.UtcNow);
         Assert.Null(origDef.CompileError);
         Assert.Equal(InputSourceMode.OriginalImage, origDef.Metadata.DefaultInputSource);
         Assert.True(origDef.Metadata.HasExplicitInputSource);
-
-        var toPrevious = FeatureInputSourceSync.ApplyInputSourceToSource(toOriginal, InputSourceMode.PreviousOutput);
-        Assert.Contains("\"inputSource\": \"previous\"", toPrevious);
-        Assert.DoesNotContain("\"inputSource\": \"original\"", toPrevious);
-        Assert.Contains("SamplePrevious(uv)", toPrevious);
-        var prevDef = FeatureRepository.CompileFromSource("Legacy.hlsl", toPrevious, FeatureCategory.Custom, DateTime.UtcNow);
-        Assert.Null(prevDef.CompileError);
-        Assert.Equal(InputSourceMode.PreviousOutput, prevDef.Metadata.DefaultInputSource);
-    }
-
-    [Fact]
-    public void ApplyInputSourceToSource_WithMarker_OnlyUpdatesMarkedLine()
-    {
-        const string marked = """
-            /* @feature
-            {
-              "id": "custom.marked",
-              "name": "Marked",
-              "inputSource": "previous"
-            }
-            */
-            float4 Process(float2 uv)
-            {
-                // @input-source
-                float4 primary = SamplePrevious(uv);
-                float4 reference = SampleOriginal(uv);
-                return lerp(primary, reference, 0.5);
-            }
-            """;
-
-        var updated = FeatureInputSourceSync.ApplyInputSourceToSource(marked, InputSourceMode.OriginalImage);
-        Assert.Contains("float4 primary = SampleOriginal(uv);", updated);
-        Assert.Contains("float4 reference = SampleOriginal(uv);", updated);
-
-        var backToPrev = FeatureInputSourceSync.ApplyInputSourceToSource(updated, InputSourceMode.PreviousOutput);
-        Assert.Contains("float4 primary = SamplePrevious(uv);", backToPrev);
-        // The unmarked reference line must stay SampleOriginal(uv)!
-        Assert.Contains("float4 reference = SampleOriginal(uv);", backToPrev);
-    }
-
-    [Fact]
-    public void ApplyInputSourceToSource_DualSampleWithoutMarker_UpdatesJsonOnly()
-    {
-        const string dual = """
-            /* @feature
-            {
-              "id": "custom.dual",
-              "name": "Dual",
-              "inputSource": "previous"
-            }
-            */
-            float4 Process(float2 uv)
-            {
-                float4 a = SamplePrevious(uv);
-                float4 b = SampleOriginal(uv);
-                return lerp(a, b, 0.5);
-            }
-            """;
-
-        var updated = FeatureInputSourceSync.ApplyInputSourceToSource(dual, InputSourceMode.OriginalImage);
-        Assert.Contains("\"inputSource\": \"original\"", updated);
-        Assert.Contains("float4 a = SamplePrevious(uv);", updated);
-        Assert.Contains("float4 b = SampleOriginal(uv);", updated);
     }
 }

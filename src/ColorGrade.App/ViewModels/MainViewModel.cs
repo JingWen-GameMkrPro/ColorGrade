@@ -561,8 +561,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             var updated = _repository.UpdateFeatureInputSource(node.Definition.FilePath, mode);
-            string label = mode == InputSourceMode.OriginalImage ? "原始圖 (SampleOriginal)" : "上一層 (SamplePrevious)";
-            StatusMessage = $"已同步 {updated.FileName} 輸入來源：{label}";
+            string label = mode == InputSourceMode.OriginalImage ? "原始圖 (original)" : "上一層 (previous)";
+            StatusMessage = $"已更新 {updated.FileName} JSON inputSource：{label}";
         }
         catch (Exception ex)
         {

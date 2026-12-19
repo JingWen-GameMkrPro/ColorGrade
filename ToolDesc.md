@@ -76,3 +76,10 @@
   * 新增 `@feature` JSON 欄位 `"inputSource": "previous" | "original"`，切換卡片輸入來源（`上一層` ↔ `原始圖`）時會自動寫入該自定義 `.hlsl` 的 JSON 並同步更新 `Process(float2 uv)` 內的 `SamplePrevious(uv)` / `SampleOriginal(uv)` 呼叫（支援 `// @input-source` 標記行精準替換；亦相容舊版 `SampleInput(uv)` 自動遷移）。
   * 新增 HLSL `PreviousTexture : register(t2)` 與 `SamplePrevious(uv)` 輔助函式，讓自定義著色器能同時且明確地區分 `SamplePrevious(uv)`（上一層輸出）與 `SampleOriginal(uv)`（原始影像）。
   * 支援雙向 Hot-Reload：於外部編輯器或內建 [ShaderEditorWindow](src/ColorGrade.App/Views/ShaderEditorWindow.xaml) 直接修改 JSON `"inputSource"` 存檔後，卡片切換狀態與編輯器內容（未有未儲存修改時）皆會即時同步更新。
+
+## v0.1.3 調整（已完成）
+* **版本號自動遞增**：[Directory.Build.props](Directory.Build.props) 更新為 `v0.1.3`。
+* **改採介面式 `Sample(uv)` 函式，絕不修改使用者程式碼**：
+  * 移除 [FeatureInputSourceSync.cs](src/ColorGrade.Core/Shaders/FeatureInputSourceSync.cs) 中所有改寫 `Process(...)` 程式碼的邏輯；切換卡片輸入來源時，**只更新 `@feature` JSON 區塊內的 `"inputSource": "previous" | "original"`**，下方所有 HLSL 程式碼逐字元完整保留不動。
+  * 於 [HlslWrapperGenerator.cs](src/ColorGrade.Core/Shaders/HlslWrapperGenerator.cs) 提供系統介面函式 `float4 Sample(float2 uv)`，內部會自動依據目前 JSON / 卡片的 `inputSource`（`InputIsOriginal`）呼叫 `SampleOriginal(uv)` 或 `SamplePrevious(uv)`（同時保留 `SampleInput(uv)` 作為向後相容別名，以及 `SamplePrevious(uv)` / `SampleOriginal(uv)` 供進階雙圖混合使用）。
+  * 更新預設範本 [\_Template.hlsl](Features/Custom/_Template.hlsl) 與內建編輯器提示列，統一示範 `float4 color = Sample(uv);`。

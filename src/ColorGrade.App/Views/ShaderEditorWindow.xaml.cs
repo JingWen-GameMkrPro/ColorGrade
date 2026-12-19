@@ -55,7 +55,7 @@ public partial class ShaderEditorWindow : Window
         ResetTemplateButton.Visibility = Visibility.Visible;
         ApiHintText.Text =
             "可用佔位符：{{ID}}（Feature ID） · {{NAME}}（顯示名稱）  |  " +
-            "API：SamplePrevious(uv) · SampleOriginal(uv) · SampleInput(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c)";
+            "API：Sample(uv) · SamplePrevious(uv) · SampleOriginal(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c)";
 
         SetEditorText(repository.GetCustomTemplateSource());
         UpdateDiagnostic(repository.ValidateTemplateSource(CodeTextBox.Text), isTemplate: true);

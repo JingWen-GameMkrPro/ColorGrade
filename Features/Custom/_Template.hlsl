@@ -23,10 +23,10 @@
 //   {{ID}}   -> 檔案識別名稱（小寫英數）
 //   {{NAME}} -> 顯示名稱
 //
-// 內建資源與輔助函式：
+// 內建介面與輔助函式：
+//   Sample(uv)          -> 系統自動依 JSON inputSource ("previous" / "original") 決定取樣來源（Linear RGBA16F）
 //   SamplePrevious(uv)  -> 永遠讀取上一層 Feature 的輸出（Linear RGBA16F）
 //   SampleOriginal(uv)  -> 永遠讀取原始影像（Linear RGBA16F）
-//   SampleInput(uv)     -> 自動讀取卡片切換的輸入來源（上一層輸出 或 原始影像）
 //   IsOriginalInput()   -> 回傳 bool：true 代表目前輸入為「原始圖」，false 代表「上一層輸出」
 //   InputIsOriginal     -> int（1 = 原始圖、0 = 上一層輸出）
 //   PassIndex           -> int（目前位於第幾個啟用的計算 Pass，從 0 開始）
@@ -34,8 +34,8 @@
 
 float4 Process(float2 uv)
 {
-    // @input-source（切換卡片輸入來源時會自動同步上方 JSON 與此行）
-    float4 color = SamplePrevious(uv);
+    // Sample(uv) 會自動依照上方 JSON inputSource 或卡片切換狀態取樣，系統不會修改此程式碼
+    float4 color = Sample(uv);
     float luma = Luminance(color.rgb);
 
     color.rgb = lerp(color.rgb, float3(luma, luma, luma), Strength);

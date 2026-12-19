@@ -62,11 +62,6 @@ public static partial class HlslWrapperGenerator
         sb.AppendLine("    float2 UV : TEXCOORD0;");
         sb.AppendLine("};");
         sb.AppendLine();
-        sb.AppendLine("float4 SampleInput(float2 uv)");
-        sb.AppendLine("{");
-        sb.AppendLine("    return InputTexture.Sample(LinearSampler, uv);");
-        sb.AppendLine("}");
-        sb.AppendLine();
         sb.AppendLine("float4 SampleOriginal(float2 uv)");
         sb.AppendLine("{");
         sb.AppendLine("    return OriginalTexture.Sample(LinearSampler, uv);");
@@ -75,6 +70,16 @@ public static partial class HlslWrapperGenerator
         sb.AppendLine("float4 SamplePrevious(float2 uv)");
         sb.AppendLine("{");
         sb.AppendLine("    return PreviousTexture.Sample(LinearSampler, uv);");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("float4 Sample(float2 uv)");
+        sb.AppendLine("{");
+        sb.AppendLine("    return (InputIsOriginal != 0) ? SampleOriginal(uv) : SamplePrevious(uv);");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("float4 SampleInput(float2 uv)");
+        sb.AppendLine("{");
+        sb.AppendLine("    return Sample(uv);");
         sb.AppendLine("}");
         sb.AppendLine();
         sb.AppendLine("bool IsOriginalInput()");
