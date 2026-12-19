@@ -69,3 +69,10 @@
 * **自動更新版本編號**：建立根目錄 [Directory.Build.props](Directory.Build.props) 作為唯一版本來源（`v0.1.0` → `v0.1.1`），移除各 `.csproj` 重複的 `<Version>` 設定；資訊列與視窗標題皆自動讀取組件版本。
 * **修正開啟影像被裁切問題**：將預覽區塊改為 `<Canvas>` 搭配 `Width`/`Height` 明確綁定與 `RenderTransformOrigin="0,0"`（避免 WPF `Grid` 在縮放前預先裁切大圖），支援視窗縮放／拉動分隔線自動重新符合視窗，並升級為以滑鼠游標為中心縮放與更精準的像素座標換算（最低縮放降至 `2%`）。
 * **修正 `.jpg` 讀取異常**：改為先讀入記憶體並保持 `MemoryStream` 在解碼、色彩轉換與 `CopyPixels` 全程開啟（同時不鎖定原檔，保留安全覆寫），加入 EXIF Orientation（2–8）自動轉正、CMYK / ICC 色彩設定檔轉換與損毀設定檔回退機制，並強制非透明格式（JPEG / RGB / Grayscale）`Alpha = 255`。
+
+## v0.1.2 調整（已完成）
+* **版本號自動遞增**：[Directory.Build.props](Directory.Build.props) 更新為 `v0.1.2`。
+* **自定義 Feature 輸入來源持久化與 `Process` 程式碼同步**：
+  * 新增 `@feature` JSON 欄位 `"inputSource": "previous" | "original"`，切換卡片輸入來源（`上一層` ↔ `原始圖`）時會自動寫入該自定義 `.hlsl` 的 JSON 並同步更新 `Process(float2 uv)` 內的 `SamplePrevious(uv)` / `SampleOriginal(uv)` 呼叫（支援 `// @input-source` 標記行精準替換；亦相容舊版 `SampleInput(uv)` 自動遷移）。
+  * 新增 HLSL `PreviousTexture : register(t2)` 與 `SamplePrevious(uv)` 輔助函式，讓自定義著色器能同時且明確地區分 `SamplePrevious(uv)`（上一層輸出）與 `SampleOriginal(uv)`（原始影像）。
+  * 支援雙向 Hot-Reload：於外部編輯器或內建 [ShaderEditorWindow](src/ColorGrade.App/Views/ShaderEditorWindow.xaml) 直接修改 JSON `"inputSource"` 存檔後，卡片切換狀態與編輯器內容（未有未儲存修改時）皆會即時同步更新。

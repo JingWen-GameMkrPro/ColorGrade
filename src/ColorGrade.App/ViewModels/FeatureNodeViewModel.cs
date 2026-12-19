@@ -50,8 +50,18 @@ public sealed class FeatureNodeViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsOriginalInput));
                 OnPropertyChanged(nameof(InputSourceTooltip));
+                InputSourceChangedByUser?.Invoke(this, value);
                 StateChanged?.Invoke(this, EventArgs.Empty);
             }
+        }
+    }
+
+    public void ApplyInputSourceFromDefinition(InputSourceMode mode)
+    {
+        if (SetProperty(ref _inputSource, mode, nameof(InputSource)))
+        {
+            OnPropertyChanged(nameof(IsOriginalInput));
+            OnPropertyChanged(nameof(InputSourceTooltip));
         }
     }
 
@@ -88,6 +98,7 @@ public sealed class FeatureNodeViewModel : ObservableObject
     public RelayCommand RemoveCommand { get; }
 
     public event EventHandler? StateChanged;
+    public event EventHandler<InputSourceMode>? InputSourceChangedByUser;
     public event EventHandler? EditRequested;
     public event EventHandler? ExternalEditRequested;
     public event EventHandler? RemoveRequested;
@@ -96,6 +107,7 @@ public sealed class FeatureNodeViewModel : ObservableObject
     {
         _definition = definition;
         _stepIndex = stepIndex;
+        _inputSource = definition.Metadata.DefaultInputSource;
         _compileError = definition.CompileError;
 
         ResetAllParamsCommand = new RelayCommand(() =>
@@ -129,6 +141,11 @@ public sealed class FeatureNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(IsBuiltIn));
         OnPropertyChanged(nameof(CategoryBadge));
+
+        if (newDefinition.Metadata.HasExplicitInputSource)
+        {
+            ApplyInputSourceFromDefinition(newDefinition.Metadata.DefaultInputSource);
+        }
 
         if (string.IsNullOrEmpty(newDefinition.CompileError) || newDefinition.Metadata.Params.Count > 0)
         {

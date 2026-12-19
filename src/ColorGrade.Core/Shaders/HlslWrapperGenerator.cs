@@ -52,6 +52,7 @@ public static partial class HlslWrapperGenerator
 
         sb.AppendLine("Texture2D<float4> InputTexture : register(t0);");
         sb.AppendLine("Texture2D<float4> OriginalTexture : register(t1);");
+        sb.AppendLine("Texture2D<float4> PreviousTexture : register(t2);");
         sb.AppendLine("SamplerState LinearSampler : register(s0);");
         sb.AppendLine("SamplerState PointSampler : register(s1);");
         sb.AppendLine();
@@ -69,6 +70,11 @@ public static partial class HlslWrapperGenerator
         sb.AppendLine("float4 SampleOriginal(float2 uv)");
         sb.AppendLine("{");
         sb.AppendLine("    return OriginalTexture.Sample(LinearSampler, uv);");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("float4 SamplePrevious(float2 uv)");
+        sb.AppendLine("{");
+        sb.AppendLine("    return PreviousTexture.Sample(LinearSampler, uv);");
         sb.AppendLine("}");
         sb.AppendLine();
         sb.AppendLine("bool IsOriginalInput()");

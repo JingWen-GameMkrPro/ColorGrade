@@ -14,6 +14,8 @@ public partial class ShaderEditorWindow : Window
     private readonly bool _isTemplateMode;
     private readonly string _targetFilePath;
     private FeatureDefinition? _definition;
+    private bool _isDirty;
+    private bool _suppressTextChanged;
 
     /// <summary>Opens an existing Feature .hlsl shader for editing & live hot-reload.</summary>
     public ShaderEditorWindow(FeatureRepository repository, FeatureDefinition definition)
@@ -29,12 +31,12 @@ public partial class ShaderEditorWindow : Window
         HeaderTitleText.Text = $"{definition.Metadata.Name}  ({definition.FileName})";
         HeaderPathText.Text = definition.FilePath;
 
-        CodeTextBox.Text = File.Exists(definition.FilePath)
+        SetEditorText(File.Exists(definition.FilePath)
             ? File.ReadAllText(definition.FilePath)
-            : definition.RawSource;
+            : definition.RawSource);
 
         UpdateDiagnostic(definition.CompileError, isTemplate: false);
-        AttachShortcuts();
+        AttachEvents();
     }
 
     /// <summary>Opens the editable Custom Feature template (Features/Custom/_Template.hlsl).</summary>
@@ -53,15 +55,23 @@ public partial class ShaderEditorWindow : Window
         ResetTemplateButton.Visibility = Visibility.Visible;
         ApiHintText.Text =
             "可用佔位符：{{ID}}（Feature ID） · {{NAME}}（顯示名稱）  |  " +
-            "API：SampleInput(uv) · SampleOriginal(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c)";
+            "API：SamplePrevious(uv) · SampleOriginal(uv) · SampleInput(uv) · IsOriginalInput() · InputIsOriginal · PassIndex · ImageSize · TexelSize · SrgbToLinear(c) · LinearToSrgb(c) · Luminance(c)";
 
-        CodeTextBox.Text = repository.GetCustomTemplateSource();
+        SetEditorText(repository.GetCustomTemplateSource());
         UpdateDiagnostic(repository.ValidateTemplateSource(CodeTextBox.Text), isTemplate: true);
-        AttachShortcuts();
+        AttachEvents();
     }
 
-    private void AttachShortcuts()
+    private void AttachEvents()
     {
+        CodeTextBox.TextChanged += (_, _) =>
+        {
+            if (!_suppressTextChanged)
+            {
+                _isDirty = true;
+            }
+        };
+
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -70,6 +80,56 @@ public partial class ShaderEditorWindow : Window
                 SaveCurrent();
             }
         };
+
+        if (!_isTemplateMode)
+        {
+            _repository.FeatureChanged += OnRepositoryFeatureChanged;
+            Closed += (_, _) => _repository.FeatureChanged -= OnRepositoryFeatureChanged;
+        }
+    }
+
+    private void SetEditorText(string text)
+    {
+        _suppressTextChanged = true;
+        try
+        {
+            CodeTextBox.Text = text;
+            _isDirty = false;
+        }
+        finally
+        {
+            _suppressTextChanged = false;
+        }
+    }
+
+    private void OnRepositoryFeatureChanged(object? sender, FeatureReloadedEventArgs e)
+    {
+        if (e.WasDeleted || e.Definition is null) return;
+        if (!string.Equals(e.FilePath, _targetFilePath, StringComparison.OrdinalIgnoreCase)) return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_isDirty) return;
+
+            _definition = e.Definition;
+            HeaderTitleText.Text = $"{e.Definition.Metadata.Name}  ({e.Definition.FileName})";
+            SetEditorText(e.Definition.RawSource);
+
+            if (string.IsNullOrWhiteSpace(e.Definition.CompileError))
+            {
+                string srcLabel = e.Definition.Metadata.DefaultInputSource == InputSourceMode.OriginalImage
+                    ? "原始圖 (original)"
+                    : "上一層 (previous)";
+                DiagnosticBorder.Background = new SolidColorBrush(Color.FromArgb(0x28, 0x34, 0xD3, 0x99));
+                DiagnosticBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x34, 0xD3, 0x99));
+                DiagnosticText.Foreground = (Brush)FindResource("AccentEmeraldBrush");
+                DiagnosticText.Text = $"↻ 已同步變更 ({DateTime.Now:HH:mm:ss}) — 輸入來源：{srcLabel}";
+            }
+            else
+            {
+                UpdateDiagnostic(e.Definition.CompileError, isTemplate: false);
+            }
+        });
     }
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
@@ -84,12 +144,14 @@ public partial class ShaderEditorWindow : Window
             if (_isTemplateMode)
             {
                 _repository.SaveCustomTemplateSource(CodeTextBox.Text);
+                _isDirty = false;
                 var validationErr = _repository.ValidateTemplateSource(CodeTextBox.Text);
                 UpdateDiagnostic(validationErr, isTemplate: true);
             }
             else if (_definition is not null)
             {
                 _definition = _repository.SaveFeatureSource(_definition.FilePath, CodeTextBox.Text);
+                _isDirty = false;
                 HeaderTitleText.Text = $"{_definition.Metadata.Name}  ({_definition.FileName})";
                 UpdateDiagnostic(_definition.CompileError, isTemplate: false);
             }
@@ -111,7 +173,7 @@ public partial class ShaderEditorWindow : Window
 
         if (confirm != MessageBoxResult.Yes) return;
 
-        CodeTextBox.Text = _repository.ResetCustomTemplateToDefault();
+        SetEditorText(_repository.ResetCustomTemplateToDefault());
         UpdateDiagnostic(_repository.ValidateTemplateSource(CodeTextBox.Text), isTemplate: true);
     }
 

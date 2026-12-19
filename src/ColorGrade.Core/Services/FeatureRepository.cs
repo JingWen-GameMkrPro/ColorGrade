@@ -139,6 +139,7 @@ public sealed class FeatureRepository : IDisposable
         {
           "id": "custom.{{ID}}",
           "name": "{{NAME}}",
+          "inputSource": "previous",
           "description": "自定義 HLSL 著色器：修改並儲存後會立即熱重載。",
           "author": "User",
           "params": [
@@ -160,23 +161,19 @@ public sealed class FeatureRepository : IDisposable
         //   {{NAME}} -> 顯示名稱
         //
         // 內建資源與輔助函式：
-        //   SampleInput(uv)     -> 自動讀取卡片切換的輸入來源（上一層輸出 或 原始影像，Linear RGBA16F）
+        //   SamplePrevious(uv)  -> 永遠讀取上一層 Feature 的輸出（Linear RGBA16F）
         //   SampleOriginal(uv)  -> 永遠讀取原始影像（Linear RGBA16F）
+        //   SampleInput(uv)     -> 自動讀取卡片切換的輸入來源（上一層輸出 或 原始影像）
         //   IsOriginalInput()   -> 回傳 bool：true 代表目前輸入為「原始圖」，false 代表「上一層輸出」
-        //   InputIsOriginal     -> int（1 = 原始圖、0 = 上一層輸出），可搭配 IsOriginalInput() 判斷
+        //   InputIsOriginal     -> int（1 = 原始圖、0 = 上一層輸出）
         //   PassIndex           -> int（目前位於第幾個啟用的計算 Pass，從 0 開始）
         //   ImageSize / TexelSize / SrgbToLinear(c) / LinearToSrgb(c) / Luminance(c)
 
         float4 Process(float2 uv)
         {
-            float4 color = SampleInput(uv);
+            // @input-source（切換卡片輸入來源時會自動同步上方 JSON 與此行）
+            float4 color = SamplePrevious(uv);
             float luma = Luminance(color.rgb);
-
-            // 範例：若要偵測目前是否切換為「原始圖」輸入，可改寫為：
-            // if (IsOriginalInput())
-            // {
-            //     // 針對原始圖輸入時的自訂邏輯
-            // }
 
             color.rgb = lerp(color.rgb, float3(luma, luma, luma), Strength);
             return color;
@@ -271,6 +268,20 @@ public sealed class FeatureRepository : IDisposable
         var def = LoadSingleFile(filePath, category);
         FeatureChanged?.Invoke(this, new FeatureReloadedEventArgs(def, filePath));
         return def;
+    }
+
+    public FeatureDefinition UpdateFeatureInputSource(string filePath, InputSourceMode mode)
+    {
+        string current = ReadFileWithRetry(filePath);
+        string updated = FeatureInputSourceSync.ApplyInputSourceToSource(current, mode);
+        if (updated == current)
+        {
+            return LoadSingleFile(
+                filePath,
+                IsUnderDirectory(filePath, BuiltInDirectory) ? FeatureCategory.BuiltIn : FeatureCategory.Custom);
+        }
+
+        return SaveFeatureSource(filePath, updated);
     }
 
     public static FeatureDefinition CompileFromSource(

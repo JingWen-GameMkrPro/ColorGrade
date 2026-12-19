@@ -272,6 +272,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var node = new FeatureNodeViewModel(definition, FeatureStack.Count + 1);
         node.StateChanged += OnNodeStateChanged;
+        node.InputSourceChangedByUser += OnNodeInputSourceChangedByUser;
         node.EditRequested += (_, _) => EditShaderRequested?.Invoke(this, node.Definition);
         node.ExternalEditRequested += (_, _) => ExternalEditRequested?.Invoke(this, node.Definition);
         node.RemoveRequested += (_, _) => RemoveFeature(node);
@@ -287,6 +288,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (FeatureStack.Remove(node))
         {
             node.StateChanged -= OnNodeStateChanged;
+            node.InputSourceChangedByUser -= OnNodeInputSourceChangedByUser;
             OnPropertyChanged(nameof(HasFeatures));
             ReindexSteps();
             RequestRender(markDirty: true);
@@ -542,6 +544,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OnNodeStateChanged(object? sender, EventArgs e)
     {
         RequestRender(markDirty: true);
+    }
+
+    private void OnNodeInputSourceChangedByUser(object? sender, InputSourceMode mode)
+    {
+        if (sender is not FeatureNodeViewModel node || node.IsBuiltIn)
+        {
+            return;
+        }
+
+        if (!File.Exists(node.Definition.FilePath))
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = _repository.UpdateFeatureInputSource(node.Definition.FilePath, mode);
+            string label = mode == InputSourceMode.OriginalImage ? "原始圖 (SampleOriginal)" : "上一層 (SamplePrevious)";
+            StatusMessage = $"已同步 {updated.FileName} 輸入來源：{label}";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"同步輸入來源失敗：{ex.Message}";
+        }
     }
 
     private void ReindexSteps()

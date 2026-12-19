@@ -66,6 +66,12 @@ public static partial class FeatureMetadataParser
             }, "@feature JSON 內容為空。");
         }
 
+        var (inputSource, hasExplicitInputSource, inputSourceErr) = ParseInputSource(dto.InputSource);
+        if (inputSourceErr is not null)
+        {
+            return (BuildFallbackMetadata(fallbackId, dto), inputSourceErr);
+        }
+
         var paramList = new List<FeatureParameterDef>();
         var seenNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -122,8 +128,31 @@ public static partial class FeatureMetadataParser
             Name = string.IsNullOrWhiteSpace(dto.Name) ? fallbackFileNameWithoutExt : dto.Name.Trim(),
             Description = dto.Description?.Trim() ?? string.Empty,
             Author = dto.Author?.Trim() ?? string.Empty,
+            DefaultInputSource = inputSource,
+            HasExplicitInputSource = hasExplicitInputSource,
             Params = paramList
         }, null);
+    }
+
+    private static (InputSourceMode Mode, bool HasExplicit, string? Error) ParseInputSource(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return (InputSourceMode.PreviousOutput, false, null);
+        }
+
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "previous":
+            case "previousoutput":
+                return (InputSourceMode.PreviousOutput, true, null);
+            case "original":
+            case "originalimage":
+                return (InputSourceMode.OriginalImage, true, null);
+            default:
+                return (InputSourceMode.PreviousOutput, false,
+                    "@feature inputSource 僅支援 \"previous\" 或 \"original\"。");
+        }
     }
 
     private static FeatureMetadata BuildFallbackMetadata(string fallbackId, FeatureHeaderDto dto) => new()
@@ -261,6 +290,7 @@ public static partial class FeatureMetadataParser
         public string? Name { get; set; }
         public string? Description { get; set; }
         public string? Author { get; set; }
+        public string? InputSource { get; set; }
         public List<FeatureParamDto>? Params { get; set; }
     }
 

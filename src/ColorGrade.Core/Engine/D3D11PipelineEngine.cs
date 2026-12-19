@@ -250,6 +250,7 @@ public sealed class D3D11PipelineEngine : IDisposable
                     _context.PSSetConstantBuffer(1, _featureParamsBuffer!);
                     _context.PSSetShaderResource(0, inputSrv);
                     _context.PSSetShaderResource(1, _linearOriginalSrv);
+                    _context.PSSetShaderResource(2, currentPrevSrv);
                     _context.Draw(3, 0);
 
                     // Unbind RTV and SRVs before next pass to avoid D3D11 resource hazards.
@@ -334,7 +335,7 @@ public sealed class D3D11PipelineEngine : IDisposable
 
     private void UnbindShaderResources()
     {
-        _context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null!, null! });
+        _context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null!, null!, null! });
     }
 
     private unsafe void UpdateFrameParamsBuffer(FrameParamsConstants constants)

@@ -86,7 +86,7 @@
                            FontSize="11"
                            Foreground="#BAE6FD"
                            TextWrapping="Wrap"
-                           Text="API:  SampleInput(uv)  ·  SampleOriginal(uv)  ·  IsOriginalInput()  ·  InputIsOriginal  ·  PassIndex  ·  ImageSize  ·  TexelSize  ·  SrgbToLinear(c)  ·  LinearToSrgb(c)  ·  Luminance(c)" />
+                           Text="API:  SamplePrevious(uv)  ·  SampleOriginal(uv)  ·  SampleInput(uv)  ·  IsOriginalInput()  ·  InputIsOriginal  ·  PassIndex  ·  ImageSize  ·  TexelSize  ·  SrgbToLinear(c)  ·  LinearToSrgb(c)  ·  Luminance(c)" />
             </Border>
 
             <!-- Code Editor -->

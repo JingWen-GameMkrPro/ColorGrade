@@ -269,6 +269,73 @@ public sealed class D3D11PipelineEngineTests
     }
 
     [Fact]
+    public void SamplePreviousAndSampleOriginal_AndUpdateFeatureInputSource_ChangeGpuOutput()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ColorGrade_SyncGpu_{Guid.NewGuid():N}");
+        try
+        {
+            using var repo = new FeatureRepository(tempRoot);
+            var exposureDef = CompileExposureFixture();
+            var customDef = repo.CreateCustomFeature("PassThrough", "PassThrough");
+            Assert.Null(customDef.CompileError);
+            Assert.Contains("\"inputSource\": \"previous\"", customDef.RawSource);
+            Assert.Contains("SamplePrevious(uv)", customDef.RawSource);
+
+            using var engine = new D3D11PipelineEngine();
+            const byte baseVal = 100;
+            engine.SetSourceImage(CreateSolidImage(8, 8, baseVal, baseVal, baseVal));
+            double baseLinear = SrgbToLinear(baseVal);
+
+            var defs = new Dictionary<string, FeatureDefinition>
+            {
+                [exposureDef.Id] = exposureDef,
+                [customDef.Id] = customDef
+            };
+
+            var expNode = new FeatureNode
+            {
+                DefinitionId = exposureDef.Id,
+                InputSource = InputSourceMode.PreviousOutput,
+                ParameterValues = { ["ExposureEV"] = 1.0 }
+            };
+            var customNode = new FeatureNode
+            {
+                DefinitionId = customDef.Id,
+                InputSource = InputSourceMode.PreviousOutput,
+                ParameterValues = { ["Strength"] = 0.0 }
+            };
+
+            // Pass 2 uses SamplePrevious(uv) -> sees brightened Exposure (+1 EV) output (~2x linear)
+            var prevRender = engine.Render(new[] { expNode, customNode }, defs);
+            Assert.Empty(prevRender.NodeErrors);
+            double prevLinear = SrgbToLinear(prevRender.BgraPixels[2]);
+            Assert.InRange(prevLinear, baseLinear * 1.9, baseLinear * 2.1);
+
+            // Switch custom feature inputSource to OriginalImage -> persists JSON + rewrites Process to SampleOriginal(uv)
+            var updatedDef = repo.UpdateFeatureInputSource(customDef.FilePath, InputSourceMode.OriginalImage);
+            Assert.Null(updatedDef.CompileError);
+            Assert.Equal(InputSourceMode.OriginalImage, updatedDef.Metadata.DefaultInputSource);
+            Assert.Contains("\"inputSource\": \"original\"", File.ReadAllText(customDef.FilePath));
+            Assert.Contains("SampleOriginal(uv)", File.ReadAllText(customDef.FilePath));
+
+            defs[updatedDef.Id] = updatedDef;
+            engine.EvictShaderCache(updatedDef.Id);
+
+            // Even if node.InputSource were left PreviousOutput, SampleOriginal(uv) in Process reads original directly!
+            var origRender = engine.Render(new[] { expNode, customNode }, defs);
+            Assert.Empty(origRender.NodeErrors);
+            Assert.InRange(origRender.BgraPixels[2], baseVal - 1, baseVal + 1);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void InvalidHlsl_ReportsExactLineNumber_AndRenderDoesNotCrash()
     {
         const string brokenHlsl = """
