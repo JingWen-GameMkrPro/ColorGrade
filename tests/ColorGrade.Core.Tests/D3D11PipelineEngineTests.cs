@@ -41,6 +41,32 @@ public sealed class D3D11PipelineEngineTests
         return new ImageData { Width = width, Height = height, BgraPixels = pixels };
     }
 
+    private static FeatureDefinition CompileExposureFixture()
+    {
+        const string exposureHlsl = """
+            /* @feature
+            {
+              "id": "fixture.exposure",
+              "name": "Exposure Fixture",
+              "params": [
+                { "name": "ExposureEV", "label": "EV", "type": "float", "default": 0.0, "min": -5.0, "max": 5.0, "step": 0.05 }
+              ]
+            }
+            */
+            float4 Process(float2 uv)
+            {
+                float4 color = SampleInput(uv);
+                color.rgb *= exp2(ExposureEV);
+                return color;
+            }
+            """;
+
+        var def = FeatureRepository.CompileFromSource("ExposureFixture.hlsl", exposureHlsl, FeatureCategory.BuiltIn, DateTime.UtcNow);
+        Assert.Null(def.CompileError);
+        Assert.NotNull(def.CompiledBytecode);
+        return def;
+    }
+
     [Fact]
     public void RealFeatureFiles_CompileWithoutErrors()
     {
@@ -48,25 +74,22 @@ public sealed class D3D11PipelineEngineTests
         using var repo = new FeatureRepository(Path.Combine(root, "Features"));
         repo.ScanAndLoadAll();
 
-        var exposure = repo.GetById("builtin.exposure");
-        var vignette = repo.GetById("custom.vignette");
+        var allDefs = repo.GetAllDefinitionsSnapshot().Values.ToList();
+        foreach (var def in allDefs)
+        {
+            Assert.True(string.IsNullOrEmpty(def.CompileError), $"Feature '{def.FileName}' 編譯失敗：{def.CompileError}");
+            Assert.NotNull(def.CompiledBytecode);
+        }
 
-        Assert.NotNull(exposure);
-        Assert.Null(exposure!.CompileError);
-        Assert.NotNull(exposure.CompiledBytecode);
-
-        Assert.NotNull(vignette);
-        Assert.Null(vignette!.CompileError);
-        Assert.NotNull(vignette.CompiledBytecode);
+        var templateError = repo.ValidateTemplateSource(repo.GetCustomTemplateSource());
+        Assert.True(string.IsNullOrEmpty(templateError), $"_Template.hlsl 語法驗證失敗：{templateError}");
     }
 
     [Fact]
     public void Exposure_ZeroPlusOneMinusOne_MatchesLinearMath()
     {
-        var root = FindRepoRoot();
-        using var repo = new FeatureRepository(Path.Combine(root, "Features"));
-        repo.ScanAndLoadAll();
-        var defs = repo.GetAllDefinitionsSnapshot();
+        var exposure = CompileExposureFixture();
+        var defs = new Dictionary<string, FeatureDefinition> { [exposure.Id] = exposure };
 
         using var engine = new D3D11PipelineEngine();
         // sRGB 118 ≈ linear 0.181 (classic middle gray)
@@ -77,29 +100,32 @@ public sealed class D3D11PipelineEngineTests
         // 0 EV -> identical within ±1
         var node0 = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             ParameterValues = { ["ExposureEV"] = 0.0 }
         };
         var res0 = engine.Render(new[] { node0 }, defs);
+        Assert.Empty(res0.NodeErrors);
         Assert.InRange(res0.BgraPixels[2], midGray - 1, midGray + 1);
 
         // +1 EV -> linear ~2x
         var nodePlus1 = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             ParameterValues = { ["ExposureEV"] = 1.0 }
         };
         var resPlus1 = engine.Render(new[] { nodePlus1 }, defs);
+        Assert.Empty(resPlus1.NodeErrors);
         double actualPlus1 = SrgbToLinear(resPlus1.BgraPixels[2]);
         Assert.InRange(actualPlus1, inputLinear * 1.92, inputLinear * 2.08);
 
         // -1 EV -> linear ~0.5x
         var nodeMinus1 = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             ParameterValues = { ["ExposureEV"] = -1.0 }
         };
         var resMinus1 = engine.Render(new[] { nodeMinus1 }, defs);
+        Assert.Empty(resMinus1.NodeErrors);
         double actualMinus1 = SrgbToLinear(resMinus1.BgraPixels[2]);
         Assert.InRange(actualMinus1, inputLinear * 0.45, inputLinear * 0.55);
     }
@@ -107,10 +133,8 @@ public sealed class D3D11PipelineEngineTests
     [Fact]
     public void InputSourceToggle_PreviousVsOriginal_ProducesExpectedLuminance()
     {
-        var root = FindRepoRoot();
-        using var repo = new FeatureRepository(Path.Combine(root, "Features"));
-        repo.ScanAndLoadAll();
-        var defs = repo.GetAllDefinitionsSnapshot();
+        var exposure = CompileExposureFixture();
+        var defs = new Dictionary<string, FeatureDefinition> { [exposure.Id] = exposure };
 
         using var engine = new D3D11PipelineEngine();
         // sRGB 100 ≈ linear 0.127 -> 4x = 0.508 (still well below 1.0)
@@ -120,28 +144,30 @@ public sealed class D3D11PipelineEngineTests
 
         var nodeA = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             InputSource = InputSourceMode.PreviousOutput,
             ParameterValues = { ["ExposureEV"] = 1.0 }
         };
         var nodeBPrev = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             InputSource = InputSourceMode.PreviousOutput,
             ParameterValues = { ["ExposureEV"] = 1.0 }
         };
 
         var resPrev = engine.Render(new[] { nodeA, nodeBPrev }, defs);
+        Assert.Empty(resPrev.NodeErrors);
         double prevLinear = SrgbToLinear(resPrev.BgraPixels[2]);
         Assert.InRange(prevLinear, inputLinear * 3.8, inputLinear * 4.2);
 
         var nodeBOrig = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             InputSource = InputSourceMode.OriginalImage,
             ParameterValues = { ["ExposureEV"] = 1.0 }
         };
         var resOrig = engine.Render(new[] { nodeA, nodeBOrig }, defs);
+        Assert.Empty(resOrig.NodeErrors);
         double origLinear = SrgbToLinear(resOrig.BgraPixels[2]);
         Assert.InRange(origLinear, inputLinear * 1.9, inputLinear * 2.1);
     }
@@ -149,10 +175,8 @@ public sealed class D3D11PipelineEngineTests
     [Fact]
     public void HdrPingPongPipeline_Plus3ThenMinus3_DoesNotClipHighlights()
     {
-        var root = FindRepoRoot();
-        using var repo = new FeatureRepository(Path.Combine(root, "Features"));
-        repo.ScanAndLoadAll();
-        var defs = repo.GetAllDefinitionsSnapshot();
+        var exposure = CompileExposureFixture();
+        var defs = new Dictionary<string, FeatureDefinition> { [exposure.Id] = exposure };
 
         using var engine = new D3D11PipelineEngine();
         // sRGB 200 ≈ linear 0.578 -> +3 EV = 4.62 (exceeds 1.0!) -> -3 EV = 0.578
@@ -161,16 +185,17 @@ public sealed class D3D11PipelineEngineTests
 
         var boost = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             ParameterValues = { ["ExposureEV"] = 3.0 }
         };
         var pullBack = new FeatureNode
         {
-            DefinitionId = "builtin.exposure",
+            DefinitionId = exposure.Id,
             ParameterValues = { ["ExposureEV"] = -3.0 }
         };
 
         var result = engine.Render(new[] { boost, pullBack }, defs);
+        Assert.Empty(result.NodeErrors);
         Assert.InRange(result.BgraPixels[2], brightVal - 1, brightVal + 1);
     }
 
@@ -208,6 +233,39 @@ public sealed class D3D11PipelineEngineTests
         var mulThenAdd = engine.Render(new[] { mulNode, addNode }, defs);
 
         Assert.True(addThenMul.BgraPixels[2] > mulThenAdd.BgraPixels[2] + 5);
+    }
+
+    [Fact]
+    public void CustomFeature_CanDetectInputIsOriginal_InHlsl()
+    {
+        const string detectHlsl = """
+            /* @feature { "id": "test.detect_input", "name": "DetectInput", "params": [] } */
+            float4 Process(float2 uv)
+            {
+                if (IsOriginalInput())
+                {
+                    return float4(0.0, 1.0, 0.0, 1.0); // Green when OriginalImage
+                }
+                return float4(0.0, 0.0, 1.0, 1.0);     // Blue when PreviousOutput
+            }
+            """;
+
+        var def = FeatureRepository.CompileFromSource("Detect.hlsl", detectHlsl, FeatureCategory.Custom, DateTime.UtcNow);
+        Assert.Null(def.CompileError);
+
+        var defs = new Dictionary<string, FeatureDefinition> { [def.Id] = def };
+        using var engine = new D3D11PipelineEngine();
+        engine.SetSourceImage(CreateSolidImage(4, 4, 128, 128, 128));
+
+        var prevNode = new FeatureNode { DefinitionId = def.Id, InputSource = InputSourceMode.PreviousOutput };
+        var prevResult = engine.Render(new[] { prevNode }, defs);
+        Assert.True(prevResult.BgraPixels[0] > 240); // B high
+        Assert.True(prevResult.BgraPixels[1] < 10);  // G low
+
+        var origNode = new FeatureNode { DefinitionId = def.Id, InputSource = InputSourceMode.OriginalImage };
+        var origResult = engine.Render(new[] { origNode }, defs);
+        Assert.True(origResult.BgraPixels[1] > 240); // G high
+        Assert.True(origResult.BgraPixels[0] < 10);  // B low
     }
 
     [Fact]

@@ -194,6 +194,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand OpenCustomFolderCommand { get; }
 
     public event EventHandler<FeatureDefinition>? EditShaderRequested;
+    public event EventHandler<FeatureDefinition>? ExternalEditRequested;
     public event EventHandler? FitZoomRequested;
     public event EventHandler? ImageLoaded;
 
@@ -272,6 +273,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var node = new FeatureNodeViewModel(definition, FeatureStack.Count + 1);
         node.StateChanged += OnNodeStateChanged;
         node.EditRequested += (_, _) => EditShaderRequested?.Invoke(this, node.Definition);
+        node.ExternalEditRequested += (_, _) => ExternalEditRequested?.Invoke(this, node.Definition);
         node.RemoveRequested += (_, _) => RemoveFeature(node);
 
         FeatureStack.Add(node);

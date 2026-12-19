@@ -8,14 +8,14 @@
         MinHeight="420"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
-        Background="{StaticResource WindowBackgroundBrush}"
+        Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFontFamily}"
         ShowInTaskbar="False">
 
     <Grid>
-        <Rectangle Fill="{StaticResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
-        <Rectangle Fill="{StaticResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
 
         <Grid Margin="18">
             <Grid.RowDefinitions>
@@ -26,19 +26,34 @@
 
             <!-- Header -->
             <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                <Button DockPanel.Dock="Right"
-                        Style="{StaticResource GlassButtonStyle}"
-                        Padding="11,5"
-                        Click="OnOpenCustomFolderClick"
-                        ToolTip="開啟 Features/Custom 資料夾">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="{StaticResource IconOpen}"
-                              Fill="{StaticResource TextSecondaryBrush}"
-                              Width="13" Height="13" Stretch="Uniform"
-                              Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="開啟資料夾" FontSize="12" />
-                    </StackPanel>
-                </Button>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Style="{StaticResource GlassButtonStyle}"
+                            Padding="11,5"
+                            Margin="0,0,8,0"
+                            Click="OnEditTemplateClick"
+                            ToolTip="編輯新建自定義 Feature 的 .hlsl 模板">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconTemplate}"
+                                  Stroke="{StaticResource TextSecondaryBrush}"
+                                  StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Width="12.5" Height="12.5" Stretch="Uniform"
+                                  Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="編輯模板" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GlassButtonStyle}"
+                            Padding="11,5"
+                            Click="OnOpenCustomFolderClick"
+                            ToolTip="開啟 Features/Custom 資料夾">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconOpen}"
+                                  Fill="{StaticResource TextSecondaryBrush}"
+                                  Width="13" Height="13" Stretch="Uniform"
+                                  Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="開啟資料夾" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <StackPanel>
                     <TextBlock Text="新增 Feature 至管線" FontSize="17" FontWeight="SemiBold" />
                     <TextBlock Text="選擇內建或自定義 HLSL 著色器，或立即建立新的自定義檔案"
@@ -59,7 +74,7 @@
                     <ItemsControl x:Name="BuiltInList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource CardSurfaceBrush}"
+                                <Border Background="{DynamicResource CardSurfaceBrush}"
                                         BorderBrush="{StaticResource GlassBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="11"
@@ -105,7 +120,7 @@
                     <ItemsControl x:Name="CustomList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource CardSurfaceBrush}"
+                                <Border Background="{DynamicResource CardSurfaceBrush}"
                                         BorderBrush="{StaticResource GlassBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="11"
@@ -165,7 +180,7 @@
 
             <!-- Create New Custom Feature Bar -->
             <Border Grid.Row="2"
-                    Background="{StaticResource GlassPanelBrush}"
+                    Background="{DynamicResource GlassPanelBrush}"
                     BorderBrush="{StaticResource GlassBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12"

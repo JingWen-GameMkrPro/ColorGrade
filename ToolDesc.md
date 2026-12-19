@@ -52,3 +52,14 @@
   * 檔案頂部使用 `/* @feature { ... } */` JSON 區塊宣告名稱、說明與參數（支援 `float`、`int`、`bool`、`color`、`vec2`、`vec3`），程式自動依 HLSL 16-byte 規則打包 `cbuffer` 並動態生成 UI 控制項。
   * 透過 `FileSystemWatcher`（含 150ms 防抖與重試讀取）支援外部編輯器存檔即時熱重載（Hot-Reload），並附內建 HLSL 編輯器視窗。
 * **檔案 I/O 與安全覆寫**：透過 WIC (`BitmapCacheOption.OnLoad`) 讀取後立即釋放原檔鎖定，確保「保存影像」可安全覆寫原檔（並採暫存檔原子替換防止損毀）。
+
+# 更新調整
+## v0.1.0 調整（已完成）
+* **工具列外觀配色**：新增「配色」按鈕，支援預設主題色調（深邃藍黑、純粹曜石、極光深紫、森林墨綠、暖岩灰褐）與按鈕漸層強調色（極光青紫、霓虹洋紅、翡翠青綠、琥珀鎏金、冰晶天藍），亦支援自訂 Hex / RGB 即時預覽並持久化儲存至 `%LocalAppData%\ColorGrade\settings.json`。
+* **外部編輯器選擇視窗**：在 Feature 卡片與內建 HLSL 編輯器點擊外部編輯器時，會彈出選擇視窗，自動偵測本機常用編輯器（VS Code、Cursor、Antigravity、Visual Studio、Notepad++、Sublime Text、記事本），支援瀏覽 `.exe`、記憶上次使用、系統預設與 Windows「開啟方式」。
+* **可編輯自定義 Feature 模板**：將範本抽離為 `Features/Custom/_Template.hlsl`（支援 `{{ID}}` / `{{NAME}}` 佔位符），於工具面板與新增對話框新增「編輯模板」入口，存檔時即時進行 HLSL 語法驗證並支援一鍵還原預設模板（自動排除於 Feature 掃描清單之外）。
+* **Custom Feature 輸入來源偵測說明與輔助函式**：
+  * `SampleInput(uv)`：會自動綁定目前卡片切換的輸入來源（`OriginalImage` 或 `PreviousOutput`），多數後製 shader 直接使用即可。
+  * `SampleOriginal(uv)`：永遠讀取原始影像（Linear RGBA16F）。
+  * `IsOriginalInput()`（新增 HLSL 輔助函式）與 `InputIsOriginal`（`cbuffer FrameParams` 內 `int`：`1` = 原始圖、`0` = 上一層輸出）：供自定義 HLSL 明確判斷並執行條件分支邏輯。
+  * `PassIndex`（`int`）：目前啟用管線中的計算 Pass 索引（從 0 開始）。

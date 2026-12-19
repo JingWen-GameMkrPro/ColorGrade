@@ -68,6 +68,12 @@ public partial class AddFeatureDialog : Window
         }
     }
 
+    private void OnEditTemplateClick(object sender, RoutedEventArgs e)
+    {
+        var editor = new ShaderEditorWindow(_repository) { Owner = this };
+        editor.ShowDialog();
+    }
+
     private void OnOpenCustomFolderClick(object sender, RoutedEventArgs e)
     {
         try

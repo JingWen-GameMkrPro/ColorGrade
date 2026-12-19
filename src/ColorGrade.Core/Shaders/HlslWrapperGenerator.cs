@@ -71,6 +71,11 @@ public static partial class HlslWrapperGenerator
         sb.AppendLine("    return OriginalTexture.Sample(LinearSampler, uv);");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.AppendLine("bool IsOriginalInput()");
+        sb.AppendLine("{");
+        sb.AppendLine("    return InputIsOriginal != 0;");
+        sb.AppendLine("}");
+        sb.AppendLine();
         sb.AppendLine("float3 SrgbToLinear(float3 c)");
         sb.AppendLine("{");
         sb.AppendLine("    float3 safe = max(c, 0.0);");

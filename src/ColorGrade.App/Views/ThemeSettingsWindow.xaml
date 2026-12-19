@@ -1,0 +1,210 @@
+<Window x:Class="ColorGrade.App.Views.ThemeSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="外觀色調與按鈕配色"
+        Width="520"
+        Height="610"
+        MinWidth="460"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFontFamily}"
+        ShowInTaskbar="False">
+
+    <Grid>
+        <Rectangle Fill="{DynamicResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                <TextBlock Text="外觀色調與按鈕配色" FontSize="17" FontWeight="SemiBold" />
+                <TextBlock Text="即時套用並自動儲存偏好設定，所有主視窗與對話框將同步更新"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="12" Margin="0,3,0,0" />
+            </StackPanel>
+
+            <!-- Main Content -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <StackPanel>
+                    <!-- Base Tone Section -->
+                    <Border Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{StaticResource GlassBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <Border Width="3" Height="14" CornerRadius="1.5" Background="{DynamicResource AccentCyanBrush}" Margin="0,0,8,0" />
+                                <TextBlock Text="整體色調（背景與面板）" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+
+                            <WrapPanel x:Name="TonePresetsPanel" Margin="0,0,0,10" />
+
+                            <Rectangle Height="1" Fill="#14FFFFFF" Margin="0,2,0,10" />
+
+                            <!-- Custom Base Color -->
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBox x:Name="CustomBaseHexBox"
+                                         DockPanel.Dock="Right"
+                                         Style="{StaticResource GlassTextBoxStyle}"
+                                         Width="84"
+                                         TextChanged="OnCustomHexChanged" />
+                                <Border x:Name="BaseSwatch"
+                                        DockPanel.Dock="Right"
+                                        Width="22" Height="18"
+                                        CornerRadius="5"
+                                        BorderBrush="#44FFFFFF"
+                                        BorderThickness="1"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Text="自訂基底色 (Hex / RGB)"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="R" FontSize="10" Foreground="#FB7185" VerticalAlignment="Center" />
+                                <Slider x:Name="BaseRSlider" Grid.Column="1" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="90" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnBaseRgbChanged" />
+                                <TextBlock Grid.Column="2" Text="G" FontSize="10" Foreground="#34D399" VerticalAlignment="Center" />
+                                <Slider x:Name="BaseGSlider" Grid.Column="3" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="90" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnBaseRgbChanged" />
+                                <TextBlock Grid.Column="4" Text="B" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" />
+                                <Slider x:Name="BaseBSlider" Grid.Column="5" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="90" SmallChange="1" ValueChanged="OnBaseRgbChanged" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Button Accent Section -->
+                    <Border Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{StaticResource GlassBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <Border Width="3" Height="14" CornerRadius="1.5" Background="{DynamicResource AccentCyanBrush}" Margin="0,0,8,0" />
+                                <TextBlock Text="按鈕漸層與強調色" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+
+                            <WrapPanel x:Name="AccentPresetsPanel" Margin="0,0,0,10" />
+
+                            <Rectangle Height="1" Fill="#14FFFFFF" Margin="0,2,0,10" />
+
+                            <!-- Custom Start Color -->
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBox x:Name="CustomStartHexBox"
+                                         DockPanel.Dock="Right"
+                                         Style="{StaticResource GlassTextBoxStyle}"
+                                         Width="84"
+                                         TextChanged="OnCustomHexChanged" />
+                                <Border x:Name="StartSwatch"
+                                        DockPanel.Dock="Right"
+                                        Width="22" Height="18"
+                                        CornerRadius="5"
+                                        BorderBrush="#44FFFFFF"
+                                        BorderThickness="1"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Text="漸層起色 / 強調主色"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="R" FontSize="10" Foreground="#FB7185" VerticalAlignment="Center" />
+                                <Slider x:Name="StartRSlider" Grid.Column="1" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnStartRgbChanged" />
+                                <TextBlock Grid.Column="2" Text="G" FontSize="10" Foreground="#34D399" VerticalAlignment="Center" />
+                                <Slider x:Name="StartGSlider" Grid.Column="3" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnStartRgbChanged" />
+                                <TextBlock Grid.Column="4" Text="B" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" />
+                                <Slider x:Name="StartBSlider" Grid.Column="5" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" ValueChanged="OnStartRgbChanged" />
+                            </Grid>
+
+                            <!-- Custom End Color -->
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBox x:Name="CustomEndHexBox"
+                                         DockPanel.Dock="Right"
+                                         Style="{StaticResource GlassTextBoxStyle}"
+                                         Width="84"
+                                         TextChanged="OnCustomHexChanged" />
+                                <Border x:Name="EndSwatch"
+                                        DockPanel.Dock="Right"
+                                        Width="22" Height="18"
+                                        CornerRadius="5"
+                                        BorderBrush="#44FFFFFF"
+                                        BorderThickness="1"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Text="漸層終色"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="R" FontSize="10" Foreground="#FB7185" VerticalAlignment="Center" />
+                                <Slider x:Name="EndRSlider" Grid.Column="1" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnEndRgbChanged" />
+                                <TextBlock Grid.Column="2" Text="G" FontSize="10" Foreground="#34D399" VerticalAlignment="Center" />
+                                <Slider x:Name="EndGSlider" Grid.Column="3" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" Margin="0,0,6,0" ValueChanged="OnEndRgbChanged" />
+                                <TextBlock Grid.Column="4" Text="B" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" />
+                                <Slider x:Name="EndBSlider" Grid.Column="5" Style="{StaticResource AntigravitySliderStyle}" Minimum="0" Maximum="255" SmallChange="1" ValueChanged="OnEndRgbChanged" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live Preview Strip -->
+                    <Border Background="{DynamicResource GlassPanelBrush}"
+                            BorderBrush="{StaticResource GlassBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14,10">
+                        <DockPanel>
+                            <TextBlock Text="即時預覽" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource GlassButtonStyle}" Content="次要按鈕" Margin="0,0,8,0" IsHitTestVisible="False" />
+                                <Button Style="{StaticResource GradientButtonStyle}" Content="主要漸層按鈕" IsHitTestVisible="False" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Bottom Actions -->
+            <DockPanel Grid.Row="2" Margin="0,14,0,0">
+                <Button DockPanel.Dock="Left"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Click="OnResetDefaultClick"
+                        Content="恢復預設" />
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource GradientButtonStyle}"
+                        Click="OnCloseClick"
+                        Padding="22,7"
+                        Content="完成" />
+                <Grid />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -84,10 +84,12 @@ public sealed class FeatureNodeViewModel : ObservableObject
 
     public RelayCommand ResetAllParamsCommand { get; }
     public RelayCommand EditShaderCommand { get; }
+    public RelayCommand OpenExternalEditorCommand { get; }
     public RelayCommand RemoveCommand { get; }
 
     public event EventHandler? StateChanged;
     public event EventHandler? EditRequested;
+    public event EventHandler? ExternalEditRequested;
     public event EventHandler? RemoveRequested;
 
     public FeatureNodeViewModel(FeatureDefinition definition, int stepIndex)
@@ -104,6 +106,7 @@ public sealed class FeatureNodeViewModel : ObservableObject
             }
         });
         EditShaderCommand = new RelayCommand(() => EditRequested?.Invoke(this, EventArgs.Empty));
+        OpenExternalEditorCommand = new RelayCommand(() => ExternalEditRequested?.Invoke(this, EventArgs.Empty));
         RemoveCommand = new RelayCommand(() => RemoveRequested?.Invoke(this, EventArgs.Empty));
 
         RebuildParameters(preserveValues: null);

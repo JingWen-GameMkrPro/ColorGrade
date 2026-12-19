@@ -51,7 +51,7 @@
     <!-- Primary Fluid Gradient Button -->
     <Style x:Key="GradientButtonStyle" TargetType="Button">
         <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="Background" Value="{StaticResource PrimaryGradientBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PrimaryGradientBrush}" />
         <Setter Property="BorderBrush" Value="#50FFFFFF" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -69,13 +69,13 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="9"
                             Padding="{TemplateBinding Padding}"
-                            Effect="{StaticResource AccentGlow}"
+                            Effect="{DynamicResource AccentGlow}"
                             SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{StaticResource PrimaryGradientHoverBrush}" />
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource PrimaryGradientHoverBrush}" />
                             <Setter TargetName="Root" Property="BorderBrush" Value="#80FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
@@ -236,7 +236,7 @@
                         <Ellipse x:Name="Core"
                                  Width="13" Height="13"
                                  Fill="#F8FAFC"
-                                 Stroke="{StaticResource AccentCyanBrush}"
+                                 Stroke="{DynamicResource AccentCyanBrush}"
                                  StrokeThickness="2" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -272,7 +272,7 @@
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
                                             <Border Height="4"
-                                                    Background="{StaticResource SliderActiveFillBrush}"
+                                                    Background="{DynamicResource SliderActiveFillBrush}"
                                                     CornerRadius="2"
                                                     VerticalAlignment="Center" />
                                         </ControlTemplate>
@@ -320,7 +320,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource PrimaryGradientBrush}" />
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource PrimaryGradientBrush}" />
                             <Setter TargetName="Track" Property="BorderBrush" Value="#55FFFFFF" />
                             <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
@@ -335,7 +335,7 @@
     <!-- Minimal Dark TextBox -->
     <Style x:Key="GlassTextBoxStyle" TargetType="TextBox">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="CaretBrush" Value="{StaticResource AccentCyanBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource AccentCyanBrush}" />
         <Setter Property="SelectionBrush" Value="#6638BDF8" />
         <Setter Property="Background" Value="#1AFFFFFF" />
         <Setter Property="BorderBrush" Value="#26FFFFFF" />
@@ -355,7 +355,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentCyanBrush}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
                             <Setter TargetName="Root" Property="Background" Value="#24FFFFFF" />
                         </Trigger>
                     </ControlTemplate.Triggers>

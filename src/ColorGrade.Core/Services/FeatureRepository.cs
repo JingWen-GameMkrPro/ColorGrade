@@ -30,9 +30,12 @@ public sealed class FeatureRepository : IDisposable
     private readonly ConcurrentDictionary<string, Timer> _debounceTimers = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
+    public const string TemplateFileName = "_Template.hlsl";
+
     public string FeaturesRootDirectory { get; }
     public string BuiltInDirectory { get; }
     public string CustomDirectory { get; }
+    public string TemplateFilePath => Path.Combine(CustomDirectory, TemplateFileName);
 
     public event EventHandler<FeatureReloadedEventArgs>? FeatureChanged;
     public event EventHandler? RepositoryReloaded;
@@ -45,6 +48,7 @@ public sealed class FeatureRepository : IDisposable
 
         Directory.CreateDirectory(BuiltInDirectory);
         Directory.CreateDirectory(CustomDirectory);
+        EnsureTemplateExists();
     }
 
     public static string ResolveFeaturesRootDirectory()
@@ -129,6 +133,103 @@ public sealed class FeatureRepository : IDisposable
         _debounceTimers.Clear();
     }
 
+    public static string GetDefaultTemplateSource() =>
+        """
+        /* @feature
+        {
+          "id": "custom.{{ID}}",
+          "name": "{{NAME}}",
+          "description": "自定義 HLSL 著色器：修改並儲存後會立即熱重載。",
+          "author": "User",
+          "params": [
+            {
+              "name": "Strength",
+              "label": "強度",
+              "type": "float",
+              "default": 0.5,
+              "min": 0.0,
+              "max": 1.0,
+              "step": 0.01
+            }
+          ]
+        }
+        */
+
+        // 可用佔位符（建立新 Feature 時自動替換）：
+        //   {{ID}}   -> 檔案識別名稱（小寫英數）
+        //   {{NAME}} -> 顯示名稱
+        //
+        // 內建資源與輔助函式：
+        //   SampleInput(uv)     -> 自動讀取卡片切換的輸入來源（上一層輸出 或 原始影像，Linear RGBA16F）
+        //   SampleOriginal(uv)  -> 永遠讀取原始影像（Linear RGBA16F）
+        //   IsOriginalInput()   -> 回傳 bool：true 代表目前輸入為「原始圖」，false 代表「上一層輸出」
+        //   InputIsOriginal     -> int（1 = 原始圖、0 = 上一層輸出），可搭配 IsOriginalInput() 判斷
+        //   PassIndex           -> int（目前位於第幾個啟用的計算 Pass，從 0 開始）
+        //   ImageSize / TexelSize / SrgbToLinear(c) / LinearToSrgb(c) / Luminance(c)
+
+        float4 Process(float2 uv)
+        {
+            float4 color = SampleInput(uv);
+            float luma = Luminance(color.rgb);
+
+            // 範例：若要偵測目前是否切換為「原始圖」輸入，可改寫為：
+            // if (IsOriginalInput())
+            // {
+            //     // 針對原始圖輸入時的自訂邏輯
+            // }
+
+            color.rgb = lerp(color.rgb, float3(luma, luma, luma), Strength);
+            return color;
+        }
+        """;
+
+    public string GetCustomTemplateSource()
+    {
+        EnsureTemplateExists();
+        return ReadFileWithRetry(TemplateFilePath);
+    }
+
+    public void SaveCustomTemplateSource(string templateSource)
+    {
+        Directory.CreateDirectory(CustomDirectory);
+        File.WriteAllText(TemplateFilePath, templateSource, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    public string ResetCustomTemplateToDefault()
+    {
+        var defaultTemplate = GetDefaultTemplateSource();
+        SaveCustomTemplateSource(defaultTemplate);
+        return defaultTemplate;
+    }
+
+    public string? ValidateTemplateSource(string templateSource)
+    {
+        var previewSource = ApplyTemplatePlaceholders(templateSource, "template_preview", "Template Preview");
+        var def = CompileFromSource(TemplateFileName, previewSource, FeatureCategory.Custom, DateTime.UtcNow);
+        return def.CompileError;
+    }
+
+    private void EnsureTemplateExists()
+    {
+        if (!File.Exists(TemplateFilePath))
+        {
+            SaveCustomTemplateSource(GetDefaultTemplateSource());
+        }
+    }
+
+    private static bool IsIgnoredFile(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        return fileName.StartsWith("_", StringComparison.Ordinal);
+    }
+
+    private static string ApplyTemplatePlaceholders(string template, string idValue, string displayNameEscaped)
+    {
+        return template
+            .Replace("{{ID}}", idValue, StringComparison.Ordinal)
+            .Replace("{{NAME}}", displayNameEscaped, StringComparison.Ordinal);
+    }
+
     public FeatureDefinition CreateCustomFeature(string requestedName, string displayName)
     {
         var safeName = Regex.Replace(requestedName.Trim(), @"[^A-Za-z0-9_\-]", string.Empty);
@@ -151,43 +252,10 @@ public sealed class FeatureRepository : IDisposable
 
         var cleanDisplayName = string.IsNullOrWhiteSpace(displayName) ? safeName : displayName.Trim();
         var escapedDisplay = cleanDisplayName.Replace("\"", "\\\"");
-        var template = $$"""
-            /* @feature
-            {
-              "id": "custom.{{safeName.ToLowerInvariant()}}",
-              "name": "{{escapedDisplay}}",
-              "description": "自定義 HLSL 著色器：修改並儲存後會立即熱重載。",
-              "author": "User",
-              "params": [
-                {
-                  "name": "Strength",
-                  "label": "強度",
-                  "type": "float",
-                  "default": 0.5,
-                  "min": 0.0,
-                  "max": 1.0,
-                  "step": 0.01
-                }
-              ]
-            }
-            */
+        var template = GetCustomTemplateSource();
+        var generated = ApplyTemplatePlaceholders(template, safeName.ToLowerInvariant(), escapedDisplay);
 
-            // 可用資源：
-            //   SampleInput(uv)    -> 輸入影像 (Linear RGBA16F)
-            //   SampleOriginal(uv) -> 原始影像 (Linear RGBA16F)
-            //   ImageSize, TexelSize, InputIsOriginal, PassIndex
-            //   SrgbToLinear(c), LinearToSrgb(c), Luminance(c)
-
-            float4 Process(float2 uv)
-            {
-                float4 color = SampleInput(uv);
-                float luma = Luminance(color.rgb);
-                color.rgb = lerp(color.rgb, float3(luma, luma, luma), Strength);
-                return color;
-            }
-            """;
-
-        File.WriteAllText(filePath, template, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(filePath, generated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         var def = LoadSingleFile(filePath, FeatureCategory.Custom);
         FeatureChanged?.Invoke(this, new FeatureReloadedEventArgs(def, filePath));
         return def;
@@ -257,6 +325,7 @@ public sealed class FeatureRepository : IDisposable
         if (!Directory.Exists(directory)) return;
         foreach (var file in Directory.EnumerateFiles(directory, "*.hlsl", SearchOption.TopDirectoryOnly))
         {
+            if (IsIgnoredFile(file)) continue;
             LoadSingleFile(file, category);
         }
     }
@@ -330,7 +399,7 @@ public sealed class FeatureRepository : IDisposable
 
     private void ScheduleReload(string fullPath, FeatureCategory category, bool deleted)
     {
-        if (_disposed) return;
+        if (_disposed || IsIgnoredFile(fullPath)) return;
 
         _debounceTimers.AddOrUpdate(
             fullPath,

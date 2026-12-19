@@ -8,7 +8,7 @@
         MinWidth="960"
         MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBackgroundBrush}"
+        Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFontFamily}">
 
@@ -40,7 +40,7 @@
                                    Text="{Binding FormattedValue}"
                                    FontFamily="{StaticResource MonoFontFamily}"
                                    FontSize="11"
-                                   Foreground="{StaticResource AccentCyanBrush}"
+                                   Foreground="{DynamicResource AccentCyanBrush}"
                                    VerticalAlignment="Center"
                                    Margin="6,0,5,0" />
                         <TextBlock Text="{Binding Label}"
@@ -80,7 +80,7 @@
                                    Text="{Binding FormattedValue}"
                                    FontFamily="{StaticResource MonoFontFamily}"
                                    FontSize="11"
-                                   Foreground="{StaticResource AccentCyanBrush}"
+                                   Foreground="{DynamicResource AccentCyanBrush}"
                                    VerticalAlignment="Center"
                                    Margin="6,0,5,0" />
                         <TextBlock Text="{Binding Label}"
@@ -211,8 +211,8 @@
 
     <!-- Root Background Layer with Subtle Ambient Glows -->
     <Grid>
-        <Rectangle Fill="{StaticResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
-        <Rectangle Fill="{StaticResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowTopLeft}" IsHitTestVisible="False" />
+        <Rectangle Fill="{DynamicResource AmbientGlowBottomRight}" IsHitTestVisible="False" />
 
         <!-- Strictly matches image.png 4-region layout -->
         <Grid Margin="10">
@@ -228,7 +228,7 @@
                  REGION 1: TOP TOOLBAR (工具列)
                  ========================================================= -->
             <Border Grid.Row="0"
-                    Background="{StaticResource GlassPanelBrush}"
+                    Background="{DynamicResource GlassPanelBrush}"
                     BorderBrush="{StaticResource GlassBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12"
@@ -239,8 +239,8 @@
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- App Badge -->
                         <Border Width="28" Height="28" CornerRadius="8"
-                                Background="{StaticResource PrimaryGradientBrush}"
-                                Effect="{StaticResource AccentGlow}"
+                                Background="{DynamicResource PrimaryGradientBrush}"
+                                Effect="{DynamicResource AccentGlow}"
                                 Margin="0,0,10,0">
                             <Path Data="{StaticResource IconSparkles}"
                                   Fill="White" Width="15" Height="15" Stretch="Uniform"
@@ -314,6 +314,7 @@
                         <ToggleButton Style="{StaticResource GlassToggleButtonStyle}"
                                       IsChecked="{Binding IsComparingOriginal, Mode=TwoWay}"
                                       IsEnabled="{Binding HasImage}"
+                                      Margin="0,0,8,0"
                                       ToolTip="比對原圖（或按住 Space 鍵）">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconCompare}"
@@ -324,6 +325,20 @@
                                 <TextBlock Text="比對原圖" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
+                        <Button Style="{StaticResource GlassButtonStyle}"
+                                Padding="10,5"
+                                FontSize="11.5"
+                                Click="OnThemeSettingsClick"
+                                ToolTip="自訂整體色調與按鈕漸層顏色">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconPalette}"
+                                      Stroke="{DynamicResource AccentCyanBrush}"
+                                      StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="13.5" Height="13.5" Stretch="Uniform"
+                                      Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="配色" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <!-- Center: Current File Pill -->
@@ -356,7 +371,7 @@
                 <!-- REGION 2: IMAGE VIEWPORT (讀取影像區塊) -->
                 <Border x:Name="ViewportContainer"
                         Grid.Column="0"
-                        Background="{StaticResource GlassPanelBrush}"
+                        Background="{DynamicResource GlassPanelBrush}"
                         BorderBrush="{StaticResource GlassBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
@@ -418,7 +433,7 @@
                         <!-- Empty State Drop Card -->
                         <Border HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Background="{StaticResource CardSurfaceBrush}"
+                                Background="{DynamicResource CardSurfaceBrush}"
                                 BorderBrush="{StaticResource GlassBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="16"
@@ -433,7 +448,7 @@
                                         HorizontalAlignment="Center"
                                         Margin="0,0,0,16">
                                     <Path Data="{StaticResource IconOriginalImage}"
-                                          Stroke="{StaticResource AccentCyanBrush}"
+                                          Stroke="{DynamicResource AccentCyanBrush}"
                                           StrokeThickness="1.7"
                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           Width="24" Height="24" Stretch="Uniform"
@@ -502,7 +517,7 @@
 
                 <!-- REGION 3: FEATURE STACK (Feature區塊) -->
                 <Border Grid.Column="2"
-                        Background="{StaticResource GlassPanelBrush}"
+                        Background="{DynamicResource GlassPanelBrush}"
                         BorderBrush="{StaticResource GlassBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
@@ -519,19 +534,30 @@
                                 BorderThickness="0,0,0,1"
                                 Padding="14,12">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right"
-                                        Style="{StaticResource GradientButtonStyle}"
-                                        Padding="11,5.5"
-                                        FontSize="12"
-                                        Click="OnAddFeatureClick"
-                                        ToolTip="新增內建或自定義 Feature">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconPlus}"
-                                              Fill="White" Width="11" Height="11" Stretch="Uniform"
-                                              Margin="0,0,5,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="新增 Feature" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardIconButtonStyle}"
+                                            Width="30" Height="30"
+                                            Margin="0,0,6,0"
+                                            Click="OnEditTemplateClick"
+                                            ToolTip="編輯自定義 Feature 模板 (_Template.hlsl)">
+                                        <Path Data="{StaticResource IconTemplate}"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="13.5" Height="13.5" Stretch="Uniform" />
+                                    </Button>
+                                    <Button Style="{StaticResource GradientButtonStyle}"
+                                            Padding="11,5.5"
+                                            FontSize="12"
+                                            Click="OnAddFeatureClick"
+                                            ToolTip="新增內建或自定義 Feature">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconPlus}"
+                                                  Fill="White" Width="11" Height="11" Stretch="Uniform"
+                                                  Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="新增 Feature" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Feature 管線"
                                                FontSize="14.5"
@@ -557,7 +583,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border x:Name="FeatureCard"
-                                                    Background="{StaticResource CardSurfaceBrush}"
+                                                    Background="{DynamicResource CardSurfaceBrush}"
                                                     BorderBrush="{StaticResource GlassBorderBrush}"
                                                     BorderThickness="1"
                                                     CornerRadius="12"
@@ -574,11 +600,19 @@
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                                             <Button Style="{StaticResource CardIconButtonStyle}"
                                                                     Command="{Binding EditShaderCommand}"
-                                                                    ToolTip="檢視 / 編輯 HLSL 原始碼">
+                                                                    ToolTip="以內建編輯器檢視 / 編輯 HLSL 原始碼">
                                                                 <Path Data="{StaticResource IconCode}"
                                                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                                       StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                                       Width="12" Height="12" Stretch="Uniform" />
+                                                            </Button>
+                                                            <Button Style="{StaticResource CardIconButtonStyle}"
+                                                                    Command="{Binding OpenExternalEditorCommand}"
+                                                                    ToolTip="選擇外部編輯器開啟此 .hlsl 檔案">
+                                                                <Path Data="{StaticResource IconExternalLink}"
+                                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                      StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                                      Width="11.5" Height="11.5" Stretch="Uniform" />
                                                             </Button>
                                                             <Button Style="{StaticResource CardIconButtonStyle}"
                                                                     Command="{Binding RemoveCommand}"
@@ -700,8 +734,8 @@
                                 <Border x:Name="DropIndicatorLine"
                                         Height="3"
                                         CornerRadius="1.5"
-                                        Background="{StaticResource AccentCyanBrush}"
-                                        Effect="{StaticResource AccentGlow}"
+                                        Background="{DynamicResource AccentCyanBrush}"
+                                        Effect="{DynamicResource AccentGlow}"
                                         Visibility="Collapsed" />
                             </Canvas>
                         </Grid>
@@ -713,7 +747,7 @@
                  REGION 4: BOTTOM STATUS BAR (資訊列)
                  ========================================================= -->
             <Border Grid.Row="4"
-                    Background="{StaticResource GlassPanelBrush}"
+                    Background="{DynamicResource GlassPanelBrush}"
                     BorderBrush="{StaticResource GlassBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="10"
@@ -721,7 +755,7 @@
                 <DockPanel VerticalAlignment="Center">
                     <!-- Left: Version Number -->
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="6.5" Height="6.5" Fill="{StaticResource AccentCyanBrush}" Margin="0,0,8,0" />
+                        <Ellipse Width="6.5" Height="6.5" Fill="{DynamicResource AccentCyanBrush}" Margin="0,0,8,0" />
                         <TextBlock Text="ColorGrade"
                                    FontSize="11.5"
                                    FontWeight="SemiBold"
@@ -729,7 +763,7 @@
                         <TextBlock Text="{Binding AppVersion}"
                                    FontSize="11.5"
                                    FontFamily="{StaticResource MonoFontFamily}"
-                                   Foreground="{StaticResource AccentCyanBrush}"
+                                   Foreground="{DynamicResource AccentCyanBrush}"
                                    Margin="6,0,0,0" />
                         <Rectangle Width="1" Height="13" Fill="#22FFFFFF" Margin="12,0" />
                         <TextBlock Text="{Binding StatusMessage}"

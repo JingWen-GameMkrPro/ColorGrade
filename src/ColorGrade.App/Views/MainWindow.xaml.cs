@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         DataContext = _vm;
 
         _vm.EditShaderRequested += (_, def) => OpenShaderEditor(def);
+        _vm.ExternalEditRequested += (_, def) => ExternalEditorPickerDialog.PromptAndLaunch(this, def.FilePath, App.Settings);
         _vm.FitZoomRequested += (_, _) => FitImageToViewport();
 
         Closed += (_, _) => _vm.Dispose();
@@ -96,6 +97,18 @@ public partial class MainWindow : Window
     // =========================================================================
     // Feature Dialog & Shader Editor
     // =========================================================================
+
+    private void OnThemeSettingsClick(object sender, RoutedEventArgs e)
+    {
+        var win = new ThemeSettingsWindow(App.Settings) { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnEditTemplateClick(object sender, RoutedEventArgs e)
+    {
+        var editor = new ShaderEditorWindow(_vm.Repository) { Owner = this };
+        editor.ShowDialog();
+    }
 
     private void OnAddFeatureClick(object sender, RoutedEventArgs e)
     {
