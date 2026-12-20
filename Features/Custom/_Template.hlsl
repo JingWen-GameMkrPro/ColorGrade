@@ -3,7 +3,7 @@
   "id": "custom.{{ID}}",
   "name": "{{NAME}}",
   "inputSource": "previous",
-  "description": "自定義 HLSL 著色器：修改並儲存後會立即熱重載。",
+  "description": "...",
   "author": "User",
   "params": [
     {
@@ -35,10 +35,6 @@
 
 float4 Process(float2 uv)
 {
-    // Sample(uv) 會自動依照上方 JSON inputSource 或卡片切換狀態取樣，系統不會修改此程式碼
     float4 color = Sample(uv);
-    float luma = Luminance(color.rgb);
-
-    color.rgb = lerp(color.rgb, float3(luma, luma, luma), Strength);
     return color;
 }
